@@ -11,6 +11,10 @@ assumes "one main thread" — shared static state, blocking `callSyncMethod(...)
 async threads with no thread-hop — has to be reworked against the regionized scheduler APIs
 (`GlobalRegionScheduler`, `RegionScheduler`, `AsyncScheduler`, `Entity#getScheduler()`).
 
+Separately, the `paper-api` bump from `1.13` to `26.2` doesn't force it (`CommandSender.sendMessage(BaseComponent...)`
+is deprecated in 26.2, not removed), but the plugin's messaging system is also being migrated off the legacy
+`net.md_5.bungee.api.chat.BaseComponent` API to Adventure Components authored via MiniMessage — see Group 2.
+
 The work is split into ordered groups. **Each group is one commit that compiles and behaves correctly on its own**
 (verifiable on regular Paper before Folia/CanvasMC support is ever claimed) — this list is meant to be followed and
 checked off top to bottom, not implemented all at once.
@@ -27,6 +31,10 @@ checked off top to bottom, not implemented all at once.
   merely setting it is not sufficient on its own; every call site below must actually be fixed first.
 - The regionized scheduler API and `org.bukkit.boss.BossBar` are both unchanged and un-deprecated between
   Paper 1.21 and 26.2 — confirmed against `jd.papermc.io/paper/26.2` and the [26.2 changelog](https://papermc.io/news/26-2/).
+- `CommandSender.sendMessage(BaseComponent...)` is present in 26.2, only `@Deprecated`, not removed — the version
+  bump alone doesn't force the messaging migration in Group 2, it's a deliberate choice. `CommandSender`/`Player`
+  implement Adventure's `Audience` directly, and MiniMessage has been bundled in Paper's API since 1.18+ — no new
+  dependency needed for Group 2.
 
 ## Checklist
 
@@ -40,14 +48,41 @@ checked off top to bottom, not implemented all at once.
   frequently.*
 - [ ] `plugin.yml` — `api-version: '1.13'` → `'26.2'`. *Load-time compatibility gate matching the new API version.*
 - [ ] `Readme.md` — update version claim to Java 25 / Paper 26.2, drop Spigot (Paper-only scheduler classes are
-  being introduced). Full "Folia-family" wording finalized in Group 11.
+  being introduced). Full "Folia-family" wording finalized in Group 12.
 - Verify: `mvn -q compile` succeeds unchanged; behavior on regular Paper is untouched.
 - **Manual check before relying on this plan:** confirm the `folia-supported: true` requirement against
   `docs.canvasmc.io`'s own plugin-compatibility page in a browser (it renders via JS and resisted automated
   fetch during planning). Strongly corroborated by PaperMC's Folia-support docs and CanvasMC's own GitHub
   description, but not yet quoted directly from a CanvasMC page.
 
-### Group 2 — New `FoliaScheduler` helper (unused until later groups)
+### Group 2 — Migrate messaging from `BaseComponent` to Adventure/MiniMessage
+- [ ] `Messages.java` — remove `net.md_5.bungee.api.ChatColor`/`BaseComponent`/`ComponentBuilder`/`TextComponent`
+  imports; add `net.kyori.adventure.text.Component`, `net.kyori.adventure.text.minimessage.MiniMessage`,
+  `net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer`.
+  - Replace `messageToComponent(String)` (was `BaseComponent[]`) with a method returning `Component`: detect
+    legacy `&[0-9a-fk-or]` patterns first and route through `LegacyComponentSerializer.legacyAmpersand().deserialize(message)`;
+    otherwise `MiniMessage.miniMessage().deserialize(message)`. *Preserves existing users' customized `&`-coded
+    `messages.yml` files while letting the bundled default move to MiniMessage tags.*
+  - `getRichMessage(...)` (×2 overloads) return type changes from `BaseComponent[]` to `Component`.
+  - `getMessage`/`getCleanMessage` (plain-`String` helpers) are untouched — they never touched `BaseComponent`.
+- [ ] `BaseCommand.java` — no direct bungee imports exist here (it only consumes `Messages`' static-imported
+  helpers), so changing `getRichMessage`'s return type should resolve the existing `sender.sendMessage(...)`
+  calls onto the `Audience.sendMessage(Component)` overload automatically. Compile and confirm no call site
+  needs a manual edit; fix any ambiguous-overload errors if they surface rather than pre-emptively rewriting
+  all 68 sites.
+- [ ] `WebhookHandler.java:170,175` — `BaseComponent[] components = Messages.messageToComponent(rawMsg); ...
+  p.sendMessage(components);` → `Component component = Messages.messageToComponent(rawMsg); ...
+  p.sendMessage(component);`. Swap the `BaseComponent` import for `Component`.
+- [ ] `src/main/resources/messages.yml` — rewrite all 68 keys from `&`-codes to MiniMessage tags (e.g.
+  `&7[&aMine&bCI&dCD&7] &r` → `<gray>[<green>Mine<aqua>CI<light_purple>CD<gray>] `). Keep `{placeholder}` tokens
+  exactly as-is (substituted via `String.replace` before MiniMessage parsing — no syntax collision with
+  MiniMessage's `<tag>` format). Update the file's header comment to document the new authoring format and note
+  that old `&`-coded custom files still work via the legacy-detection fallback in `Messages.java`.
+- Verify: compiles; manually diff a sampling of rendered messages before/after to confirm colors match; simulate
+  an existing user by placing a `&`-coded on-disk `messages.yml` in the plugin data folder and confirm it still
+  renders correctly via the fallback path.
+
+### Group 3 — New `FoliaScheduler` helper (unused until later groups)
 New file `src/main/java/ml/konstanius/minecicd/FoliaScheduler.java` with four static helpers, one per scheduler
 bucket:
 - [ ] `runAsync(Runnable)` → `Bukkit.getAsyncScheduler().runNow(...)` — genuinely async I/O/git work.
@@ -60,19 +95,19 @@ bucket:
   boss-bar attach), since each player may be owned by a different region.
 - Verify: compiles standalone, nothing references it yet.
 
-### Group 3 — `busyLock`: `boolean` → `AtomicBoolean`
+### Group 4 — `busyLock`: `boolean` → `AtomicBoolean`
 - [ ] `MineCICD.java:36` — field becomes `public static final AtomicBoolean busyLock = new AtomicBoolean(false);`
 - [ ] `GitUtils.java` (7 acquire/release pairs) — `boolean ownsBusy = !busyLock; if (ownsBusy) busyLock = true;`
   → `busyLock.compareAndSet(false, true)`.
 - [ ] `Script.java` — same CAS transform.
 - [ ] `BaseCommand.java` — `if (busyLock)` → `if (busyLock.get())`.
-- [ ] `WebhookHandler.java:279` — `.set(false)`; leave the spin-loop shape for Group 7.
+- [ ] `WebhookHandler.java:279` — `.set(false)`; leave the spin-loop shape for Group 8.
 - *Why:* this check-then-act race already existed on Paper but was rarely hit with one async pool; Folia's
   genuinely concurrent global/async/region threads make two git operations racing on the same working directory
   a real risk, not a theoretical one.
 - Verify: compiles, same semantics on Paper.
 
-### Group 4 — Boss bars: `busyBars` → `ConcurrentHashMap`; route mutation through global/entity schedulers
+### Group 5 — Boss bars: `busyBars` → `ConcurrentHashMap`; route mutation through global/entity schedulers
 - [ ] `MineCICD.java:35` — `HashMap` → `ConcurrentHashMap`. *Concurrent put/remove/iterate from multiple
   scheduler threads.*
 - [ ] `MineCICD.java` `addBar` — keep `createBossBar`/map `put` synchronous (so an immediately-following
@@ -85,31 +120,33 @@ bucket:
   `onDisable()` during full server shutdown is best-effort (cosmetic only).
 - Verify: compiles; Paper's shim runs callbacks near-immediately, so behavior is unchanged there.
 
-### Group 5 — `BaseCommand.java`: async scheduler swap
+### Group 6 — `BaseCommand.java`: async scheduler swap
 - [ ] `BaseCommand.java:53` — `Bukkit.getScheduler().runTaskAsynchronously(...)` → `Bukkit.getAsyncScheduler().runNow(...)`.
   *Command body is all git/JGit I/O — the async bucket, not global.*
 - Verify: compiles, lambda body needs no internal changes.
 
-### Group 6 — `BaseCommand.java`: reply via sender's entity scheduler
-- [ ] Add `private static void reply(CommandSender, BaseComponent[])` — routes through
-  `FoliaScheduler.runForPlayer` when sender is a `Player`, direct call otherwise (console is unbound/safe).
+### Group 7 — `BaseCommand.java`: reply via sender's entity scheduler
+- [ ] Add `private static void reply(CommandSender, Component)` — routes through `FoliaScheduler.runForPlayer`
+  when sender is a `Player`, direct call otherwise (console is unbound/safe). *`Component`, not `BaseComponent[]`,
+  since Group 2 already migrated `Messages`' return types.*
 - [ ] Replace all `sender.sendMessage(...)` call sites in the switch body with `reply(sender, ...)`. *After
-  Group 5, these all run on the async worker, off whatever region thread owns the sending player.*
+  Group 6, these all run on the async worker, off whatever region thread owns the sending player.*
 - Verify: compiles; Paper's entity scheduler runs near-instantly, no perceptible latency added.
 
-### Group 7 — `WebhookHandler.java`: async wrapper, atomic busy-lock spin, per-player notify, console dispatch hop
+### Group 8 — `WebhookHandler.java`: async wrapper, atomic busy-lock spin, per-player notify, console dispatch hop
 - [ ] `WebhookHandler.java:63` — `runTaskAsynchronously` → `Bukkit.getAsyncScheduler().runNow(...)`.
 - [ ] `WebhookHandler.java:64-74` — collapse wait-loop + set into
   `while (!MineCICD.busyLock.compareAndSet(false, true)) { sleep(100); }`, closing the residual race window left
-  by Group 3's minimal transform.
-- [ ] `WebhookHandler.java:172-180` — per-player notify loop dispatches `p.sendMessage(components)` through
-  `FoliaScheduler.runForPlayer`. *Currently runs with zero thread-hop — already unsafe on Paper, UB on Folia.*
+  by Group 4's minimal transform.
+- [ ] `WebhookHandler.java:172-180` — per-player notify loop dispatches `p.sendMessage(component)` (singular
+  `Component`, per Group 2) through `FoliaScheduler.runForPlayer`. *Currently runs with zero thread-hop — already
+  unsafe on Paper, UB on Folia.*
 - [ ] `WebhookHandler.java:184` — `Bukkit.getScheduler().runTask(...)` → `FoliaScheduler.runGlobal(...)` for the
   console `dispatchCommand`. *Console isn't owned by any region — global bucket.*
-- Verify: compiles; `callSyncMethod`/`shutdown`/`reload` sites untouched here (Groups 8-9), file still compiles
+- Verify: compiles; `callSyncMethod`/`shutdown`/`reload` sites untouched here (Groups 9-10), file still compiles
   mid-migration.
 
-### Group 8 — Replace `callSyncMethod(...).get()` (GitUtils x4, WebhookHandler x1)
+### Group 9 — Replace `callSyncMethod(...).get()` (GitUtils x4, WebhookHandler x1)
 - [ ] `GitUtils.java:339,381,448,489` and `WebhookHandler.java:226-259` — `callSyncMethod(...).get()` →
   `FoliaScheduler.callGlobal(...).get(30, TimeUnit.SECONDS)`. *Folia has no `callSyncMethod` equivalent;
   `callGlobal` is the closest concept, wrapped in a `CompletableFuture` to preserve the blocking-until-done
@@ -122,13 +159,13 @@ bucket:
   enabling `webhooks.allow-individual-reload` / `experimental-jar-loading` on Folia-family servers.
 - Verify: compiles, unchanged behavior on Paper.
 
-### Group 9 — `WebhookHandler.java`: `Bukkit.shutdown()` / `Bukkit.reload()` through global scheduler
+### Group 10 — `WebhookHandler.java`: `Bukkit.shutdown()` / `Bukkit.reload()` through global scheduler
 - [ ] `WebhookHandler.java:266-270` — wrap both calls in `FoliaScheduler.runGlobal(...)`. *These currently run
   directly on the async webhook thread with no hop at all — whole-server lifecycle actions need
   global-scheduler coordination across regions.*
 - Verify: compiles, one extra hop on Paper, no functional difference.
 
-### Group 10 — `Script.java`: drop redundant nested scheduler hop, fix unsynchronized result flags
+### Group 11 — `Script.java`: drop redundant nested scheduler hop, fix unsynchronized result flags
 - [ ] `Script.java:50-128` — collapse the outer `runTask` + redundant inner `runTask` (which returns before
   completion via non-blocking `.getOwner()`) into a single `FoliaScheduler.runGlobal(...)` wrapping the whole
   line loop.
@@ -141,19 +178,19 @@ bucket:
   per-line async.
 - Verify: compiles, unchanged behavior on Paper.
 
-### Group 11 — Flip `folia-supported: true`, refresh docs (last commit)
+### Group 12 — Flip `folia-supported: true`, refresh docs (last commit)
 - [ ] `plugin.yml` — add `folia-supported: true`. *Hard load-time gate shared by the whole Folia family,
   including CanvasMC — must only be set once every prior group has landed.*
 - [ ] `Readme.md` — add a "Folia-family support" section: min Paper API 26.2 / Java 25, Spigot no longer
-  supported, PlugManX caveat from Group 8. Say **"Folia-family servers, including CanvasMC"** rather than
-  "Folia" alone, since CanvasMC — the actual deployment target — is a Folia fork with its own faster release
-  cadence, not Folia itself.
+  supported, PlugManX caveat from Group 9, plus a note on the MiniMessage authoring format from Group 2. Say
+  **"Folia-family servers, including CanvasMC"** rather than "Folia" alone, since CanvasMC — the actual
+  deployment target — is a Folia fork with its own faster release cadence, not Folia itself.
 - Verify end-to-end on a **real CanvasMC 26.2 server jar** (first commit where the plugin will actually be
   allowed to load): `/minecicd pull`, `/minecicd push`, trigger a webhook, exercise
   individual-reload/`experimental-jar-loading` if PlugManX is available on Canvas.
 
 ## Verification summary
 - After each group: `mvn -q compile` (and ideally `mvn -q package`) must succeed.
-- After Groups 1-10: manually smoke-test on a regular Paper server (`/minecicd` subcommands, webhook trigger,
-  boss bar) to confirm no regression before Folia-family support is claimed.
-- After Group 11: repeat the smoke test on an actual **CanvasMC 26.2** server jar.
+- After Groups 1-11: manually smoke-test on a regular Paper server (`/minecicd` subcommands, webhook trigger,
+  boss bar, chat message colors) to confirm no regression before Folia-family support is claimed.
+- After Group 12: repeat the smoke test on an actual **CanvasMC 26.2** server jar.
