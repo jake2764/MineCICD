@@ -27,6 +27,10 @@ checked off top to bottom, not implemented all at once.
   needed for Canvas-specific extensions, which this plugin doesn't use.
 - **Java version:** **Java 25** — required by both Paper 26.2's build toolchain and Minecraft 26.2 itself (older
   runtimes refuse to start).
+- **Build verification must use `mvn -q clean compile`, not `mvn -q compile`.** An incremental build can
+  return success without actually recompiling when `target/classes` is already populated (e.g. by an IDE) and
+  no `.java` sources changed. This produced a false pass on Group 1: the `javax.annotation` fallout from the
+  `paper-api` bump (see Group 1's Nullable fix) only surfaced once a later change forced a full recompile.
 - **`folia-supported: true`** is a hard load-time gate shared by the whole Folia family, including CanvasMC —
   merely setting it is not sufficient on its own; every call site below must actually be fixed first.
 - The regionized scheduler API and `org.bukkit.boss.BossBar` are both unchanged and un-deprecated between
@@ -49,7 +53,7 @@ checked off top to bottom, not implemented all at once.
 - [ ] `plugin.yml` — `api-version: '1.13'` → `'26.2'`. *Load-time compatibility gate matching the new API version.*
 - [ ] `Readme.md` — update version claim to Java 25 / Paper 26.2, drop Spigot (Paper-only scheduler classes are
   being introduced). Full "Folia-family" wording finalized in Group 12.
-- Verify: `mvn -q compile` succeeds unchanged; behavior on regular Paper is untouched.
+- Verify: `mvn -q clean compile` succeeds unchanged; behavior on regular Paper is untouched.
 - **Manual check before relying on this plan:** confirm the `folia-supported: true` requirement against
   `docs.canvasmc.io`'s own plugin-compatibility page in a browser (it renders via JS and resisted automated
   fetch during planning). Strongly corroborated by PaperMC's Folia-support docs and CanvasMC's own GitHub
@@ -190,7 +194,9 @@ bucket:
   individual-reload/`experimental-jar-loading` if PlugManX is available on Canvas.
 
 ## Verification summary
-- After each group: `mvn -q compile` (and ideally `mvn -q package`) must succeed.
+- After each group: `mvn -q clean compile` (and ideally `mvn -q clean package`) must succeed. Always
+  `clean` — an incremental `mvn compile` can report success without recompiling when `target/classes` is
+  already populated and no sources changed, which is exactly what produced the false pass on Group 1.
 - After Groups 1-11: manually smoke-test on a regular Paper server (`/minecicd` subcommands, webhook trigger,
   boss bar, chat message colors) to confirm no regression before Folia-family support is claimed.
 - After Group 12: repeat the smoke test on an actual **CanvasMC 26.2** server jar.
