@@ -14,7 +14,7 @@
 <h2 style="color:red">Updating from MineCICD 1.* to 2.0 will reset the config! See Migration steps below</h2>
 
 # MineCICD 2.1.2
-#### Minecraft Versions [Paper / Spigot] 1.8.* - 1.21.*
+#### Paper 26.2+ (Java 25+) — Spigot no longer supported
 ## Continuous Integration, Continuous Delivery - Now for Minecraft Servers
 
 ### What is MineCICD?
