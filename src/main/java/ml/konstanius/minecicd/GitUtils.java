@@ -249,8 +249,7 @@ public abstract class GitUtils {
     }
 
     public static List<DiffEntry> getRemoteChanges(Git git) throws GitAPIException, IOException {
-        boolean ownsBusy = !busyLock;
-        if (ownsBusy) busyLock = true;
+        boolean ownsBusy = busyLock.compareAndSet(false, true);
         try {
             git.fetch().setCredentialsProvider(getCredentials()).call();
 
@@ -258,7 +257,7 @@ public abstract class GitUtils {
             ObjectId newRevId = git.getRepository().resolve("origin/" + Config.getString("git.branch"));
             return getChangesBetween(git, oldRevId, newRevId);
         } finally {
-            if (ownsBusy) busyLock = false;
+            if (ownsBusy) busyLock.set(false);
         }
     }
 
@@ -274,8 +273,7 @@ public abstract class GitUtils {
     }
 
     public static boolean pull() throws GitAPIException, URISyntaxException, IOException, InvalidConfigurationException, InterruptedException {
-        boolean ownsBusy = !busyLock;
-        if (ownsBusy) busyLock = true;
+        boolean ownsBusy = busyLock.compareAndSet(false, true);
 
         String bar = MineCICD.addBar(getCleanMessage("bossbar-pulling", true), BarColor.BLUE, BarStyle.SOLID);
 
@@ -523,7 +521,7 @@ public abstract class GitUtils {
             }
             throw e;
         } finally {
-            if (ownsBusy) busyLock = false;
+            if (ownsBusy) busyLock.set(false);
         }
     }
 
@@ -546,8 +544,7 @@ public abstract class GitUtils {
             throw new IllegalStateException("Repository has to be pulled (cloned) before changes can be pushed.");
         }
 
-        boolean ownsBusy = !busyLock;
-        if (ownsBusy) busyLock = true;
+        boolean ownsBusy = busyLock.compareAndSet(false, true);
 
         String bar = MineCICD.addBar(getCleanMessage("bossbar-pushing", true), BarColor.BLUE, BarStyle.SOLID);
 
@@ -579,7 +576,7 @@ public abstract class GitUtils {
             }
             throw e;
         } finally {
-            if (ownsBusy) busyLock = false;
+            if (ownsBusy) busyLock.set(false);
         }
     }
 
@@ -608,8 +605,7 @@ public abstract class GitUtils {
     }
 
     public static int add(File file, String author) throws GitAPIException, IOException {
-        boolean ownsBusy = !busyLock;
-        if (ownsBusy) busyLock = true;
+        boolean ownsBusy = busyLock.compareAndSet(false, true);
 
         String bar = MineCICD.addBar(getCleanMessage("bossbar-adding", true), BarColor.BLUE, BarStyle.SOLID);
 
@@ -651,13 +647,12 @@ public abstract class GitUtils {
             }
             throw e;
         } finally {
-            if (ownsBusy) busyLock = false;
+            if (ownsBusy) busyLock.set(false);
         }
     }
 
     public static int remove(File file, String author) throws GitAPIException, IOException {
-        boolean ownsBusy = !busyLock;
-        if (ownsBusy) busyLock = true;
+        boolean ownsBusy = busyLock.compareAndSet(false, true);
 
         String bar = MineCICD.addBar(getCleanMessage("bossbar-removing", true), BarColor.BLUE, BarStyle.SOLID);
 
@@ -700,7 +695,7 @@ public abstract class GitUtils {
             }
             throw e;
         } finally {
-            if (ownsBusy) busyLock = false;
+            if (ownsBusy) busyLock.set(false);
         }
     }
 
@@ -709,8 +704,7 @@ public abstract class GitUtils {
             throw new IllegalStateException("Repository has to be pulled (cloned) before it can be reset.");
         }
 
-        boolean ownsBusy = !busyLock;
-        if (ownsBusy) busyLock = true;
+        boolean ownsBusy = busyLock.compareAndSet(false, true);
 
         String bar = MineCICD.addBar(getCleanMessage("bossbar-resetting", true), BarColor.BLUE, BarStyle.SOLID);
 
@@ -729,7 +723,7 @@ public abstract class GitUtils {
             }
             throw e;
         } finally {
-            if (ownsBusy) busyLock = false;
+            if (ownsBusy) busyLock.set(false);
         }
     }
 
@@ -738,8 +732,7 @@ public abstract class GitUtils {
             throw new IllegalStateException("Repository has to be pulled (cloned) before it can be reverted.");
         }
 
-        boolean ownsBusy = !busyLock;
-        if (ownsBusy) busyLock = true;
+        boolean ownsBusy = busyLock.compareAndSet(false, true);
 
         String bar = MineCICD.addBar(getCleanMessage("bossbar-reverting", true), BarColor.BLUE, BarStyle.SOLID);
 
@@ -760,7 +753,7 @@ public abstract class GitUtils {
             }
             throw e;
         } finally {
-            if (ownsBusy) busyLock = false;
+            if (ownsBusy) busyLock.set(false);
         }
     }
 

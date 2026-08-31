@@ -45,7 +45,7 @@ public class BaseCommand implements CommandExecutor {
             ((Player) sender).closeInventory();
         }
 
-        if (busyLock) {
+        if (busyLock.get()) {
             sender.sendMessage(getRichMessage("busy", true));
             return true;
         }

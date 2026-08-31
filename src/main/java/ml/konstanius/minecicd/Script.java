@@ -37,8 +37,7 @@ public abstract class Script {
     }
 
     public static void run(String script) throws Exception {
-        boolean ownsBusy = !MineCICD.busyLock;
-        MineCICD.busyLock = true;
+        boolean ownsBusy = MineCICD.busyLock.compareAndSet(false, true);
 
         String bar = MineCICD.addBar(Messages.getCleanMessage("bossbar-script", true), BarColor.BLUE, BarStyle.SOLID);
         try {
@@ -139,7 +138,7 @@ public abstract class Script {
             throw e;
         } finally {
             if (ownsBusy) {
-                MineCICD.busyLock = false;
+                MineCICD.busyLock.set(false);
             }
         }
     }

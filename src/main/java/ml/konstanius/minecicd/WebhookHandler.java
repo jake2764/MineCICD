@@ -61,7 +61,7 @@ public class WebhookHandler implements HttpHandler {
             }
 
             Bukkit.getScheduler().runTaskAsynchronously(MineCICD.plugin, () -> {
-                while (MineCICD.busyLock) {
+                while (MineCICD.busyLock.get()) {
                     try {
                         Thread.sleep(100);
                     } catch (InterruptedException e) {
@@ -71,7 +71,7 @@ public class WebhookHandler implements HttpHandler {
 
                 String bar = MineCICD.addBar(Messages.getCleanMessage("bossbar-webhook-trigger", true), BarColor.BLUE, BarStyle.SOLID);
                 try {
-                    MineCICD.busyLock = true;
+                    MineCICD.busyLock.set(true);
 
                     String oldHead = GitUtils.getCurrentRevision();
                     boolean updated = GitUtils.pull();
@@ -276,7 +276,7 @@ public class WebhookHandler implements HttpHandler {
                     MineCICD.changeBar(bar, Messages.getCleanMessage("bossbar-webhook-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
                     MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
                 } finally {
-                    MineCICD.busyLock = false;
+                    MineCICD.busyLock.set(false);
                 }
             });
         }

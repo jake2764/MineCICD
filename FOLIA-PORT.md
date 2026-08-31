@@ -151,16 +151,20 @@ bucket:
 - Verify: compiles standalone, nothing references it yet.
 
 ### Group 4 — `busyLock`: `boolean` → `AtomicBoolean`
-- [ ] `MineCICD.java:36` — field becomes `public static final AtomicBoolean busyLock = new AtomicBoolean(false);`
-- [ ] `GitUtils.java` (7 acquire/release pairs) — `boolean ownsBusy = !busyLock; if (ownsBusy) busyLock = true;`
+- [x] `MineCICD.java:37` — field becomes `public static final AtomicBoolean busyLock = new AtomicBoolean(false);`
+  (shifted from :36 to :37 by the added `AtomicBoolean` import).
+- [x] `GitUtils.java` (7 acquire/release pairs) — `boolean ownsBusy = !busyLock; if (ownsBusy) busyLock = true;`
   → `busyLock.compareAndSet(false, true)`.
-- [ ] `Script.java` — same CAS transform.
-- [ ] `BaseCommand.java` — `if (busyLock)` → `if (busyLock.get())`.
-- [ ] `WebhookHandler.java:279` — `.set(false)`; leave the spin-loop shape for Group 8.
+- [x] `Script.java` — same CAS transform.
+- [x] `BaseCommand.java` — `if (busyLock)` → `if (busyLock.get())`.
+- [x] `WebhookHandler.java:279` — `.set(false)`; leave the spin-loop shape for Group 8. Also needed `.get()`/
+  `.set(true)` at lines 64/74 (the spin-wait check and the post-wait set) purely to compile against the new
+  type — same racy shape as before, not yet collapsed into the atomic CAS loop Group 8 introduces.
 - *Why:* this check-then-act race already existed on Paper but was rarely hit with one async pool; Folia's
   genuinely concurrent global/async/region threads make two git operations racing on the same working directory
   a real risk, not a theoretical one.
-- Verify: compiles, same semantics on Paper.
+- Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`, 10 source files recompiled, no errors
+  (one pre-existing unrelated `Migration.java` deprecation warning).
 
 ### Group 5 — Boss bars: `busyBars` → `ConcurrentHashMap`; route mutation through global/entity schedulers;
 migrate to Adventure `BossBar`

@@ -24,6 +24,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -33,7 +34,7 @@ public final class MineCICD extends JavaPlugin {
     public static Plugin plugin;
     public static HttpServer webServer;
     public static HashMap<String, BossBar> busyBars = new HashMap<>();
-    public static boolean busyLock = false;
+    public static final AtomicBoolean busyLock = new AtomicBoolean(false);
 
     @Override
     public void onEnable() {
