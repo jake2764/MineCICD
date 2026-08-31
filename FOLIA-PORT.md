@@ -43,21 +43,39 @@ checked off top to bottom, not implemented all at once.
 ## Checklist
 
 ### Group 1 — Build baseline (Java 25 + Paper API 26.2)
-- [ ] `pom.xml` — `<java.version>1.8</java.version>` → `25` (and `maven.compiler.source`/`target`/`<release>`
+- [x] `pom.xml` — `<java.version>1.8</java.version>` → `25` (and `maven.compiler.source`/`target`/`<release>`
   likewise). *CanvasMC 26.2 / Minecraft 26.2 requires Java 25+; an older runtime refuses to start the server.*
-- [ ] `pom.xml` — `com.destroystokyo.paper:paper-api:1.13-R0.1-SNAPSHOT` → `io.papermc.paper:paper-api:26.2.build.<latest-stable>-stable`
+- [x] `pom.xml` — `com.destroystokyo.paper:paper-api:1.13-R0.1-SNAPSHOT` → `io.papermc.paper:paper-api:26.2.build.<latest-stable>-stable`
   (repository already configured, no repo-block change needed). *The legacy 1.13 artifact predates the
   regionized scheduler interfaces entirely — nothing below compiles without this. Pin the exact `-stable` build
   number at implementation time via the Paper Maven repo or `jd.papermc.io/paper/26.2/`, since build numbers roll
   frequently.*
-- [ ] `plugin.yml` — `api-version: '1.13'` → `'26.2'`. *Load-time compatibility gate matching the new API version.*
-- [ ] `Readme.md` — update version claim to Java 25 / Paper 26.2, drop Spigot (Paper-only scheduler classes are
+- [x] `plugin.yml` — `api-version: '1.13'` → `'26.2'`. *Load-time compatibility gate matching the new API version.*
+- [x] `Readme.md` — update version claim to Java 25 / Paper 26.2, drop Spigot (Paper-only scheduler classes are
   being introduced). Full "Folia-family" wording finalized in Group 12.
 - Verify: `mvn -q clean compile` succeeds unchanged; behavior on regular Paper is untouched.
 - **Manual check before relying on this plan:** confirm the `folia-supported: true` requirement against
   `docs.canvasmc.io`'s own plugin-compatibility page in a browser (it renders via JS and resisted automated
   fetch during planning). Strongly corroborated by PaperMC's Folia-support docs and CanvasMC's own GitHub
   description, but not yet quoted directly from a CanvasMC page.
+- **Fallout landed after this group merged:**
+  - `javax.annotation.Nullable` → `org.jspecify.annotations.Nullable` in `BaseCommandTabCompleter.java` — the
+    legacy `paper-api:1.13` exposed `javax.annotation` transitively (old Guava → findbugs jsr305);
+    `paper-api:26.2` ships `org.jspecify` instead, which is what Paper's own API now uses. Fixed in `9918d6e`,
+    which is also what prompted this doc's verify steps to switch to `mvn -q clean compile` (see the
+    compatibility-target note above) after the incremental-build false pass masked the break.
+  - `.gitignore` missing from both the plain and shaded jar at runtime — `GitUtils.loadGitIgnore()` NPEs on
+    `Objects.requireNonNull(getResource(".gitignore"))` during `onEnable()`. Root cause: `maven-jar-plugin`'s
+    `addDefaultExcludes` (on by default; Group 1's `pom.xml` edits never touched it — confirmed via
+    `git diff 81a6537^ 81a6537 -- pom.xml`) drops VCS-metadata files like `.gitignore` when packaging
+    `target/classes` into the jar. `maven-resources-plugin` copies it into `target/classes` correctly, so this
+    was purely an archiver-level exclusion, not a resources-copy issue. Pre-existing since `.gitignore`-as-a-
+    resource was introduced in `92dbd0e`, long before this port — not caused by Group 1. **Fix landed in
+    `pom.xml`:** explicitly declare `maven-jar-plugin:3.4.1` with `<addDefaultExcludes>false</addDefaultExcludes>`.
+    Verified via `unzip -l` on both `target/original-MineCICD-2.2.1.jar` and the shaded
+    `target/MineCICD-2.2.1.jar` — `.gitignore` now present in both; all other bundled resources (`config.yml`,
+    `messages.yml`, `secrets.yml`, `example_script.sh`, `linux-replace.exe`, `windows-replace.exe`) were never
+    affected.
 
 ### Group 2 — Migrate messaging from `BaseComponent` to Adventure/MiniMessage
 - [ ] `Messages.java` — remove `net.md_5.bungee.api.ChatColor`/`BaseComponent`/`ComponentBuilder`/`TextComponent`
