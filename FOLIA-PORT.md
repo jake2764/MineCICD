@@ -140,15 +140,15 @@ routed through `Messages.messageToComponent(...)` before sending) are unaffected
 ### Group 3 — New `FoliaScheduler` helper (unused until later groups)
 New file `src/main/java/ml/konstanius/minecicd/FoliaScheduler.java` with four static helpers, one per scheduler
 bucket:
-- [ ] `runAsync(Runnable)` → `Bukkit.getAsyncScheduler().runNow(...)` — genuinely async I/O/git work.
-- [ ] `runGlobal(Runnable)` → `Bukkit.getGlobalRegionScheduler().run(...)` — non-location-bound global actions
+- [x] `runAsync(Runnable)` → `Bukkit.getAsyncScheduler().runNow(...)` — genuinely async I/O/git work.
+- [x] `runGlobal(Runnable)` → `Bukkit.getGlobalRegionScheduler().run(...)` — non-location-bound global actions
   (console commands, shutdown, reload).
-- [ ] `callGlobal(Callable<T>)` → global-scheduler run wrapped in a `CompletableFuture`, replacing
+- [x] `callGlobal(Callable<T>)` → global-scheduler run wrapped in a `CompletableFuture`, replacing
   `callSyncMethod(...).get()` (Folia has no direct equivalent). Document: only block on `.get()` from a thread
   that is *not* itself a region/global thread, to avoid self-deadlock.
-- [ ] `runForPlayer(Player, Consumer<Player>)` → `player.getScheduler().run(...)` — per-player work (messages,
+- [x] `runForPlayer(Player, Consumer<Player>)` → `player.getScheduler().run(...)` — per-player work (messages,
   boss-bar attach), since each player may be owned by a different region.
-- Verify: compiles standalone, nothing references it yet.
+- Verify: `mvn -q clean compile` succeeds — confirmed, compiles standalone; nothing references it yet.
 
 ### Group 4 — `busyLock`: `boolean` → `AtomicBoolean`
 - [x] `MineCICD.java:37` — field becomes `public static final AtomicBoolean busyLock = new AtomicBoolean(false);`
