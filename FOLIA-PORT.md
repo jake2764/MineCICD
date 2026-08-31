@@ -78,7 +78,7 @@ checked off top to bottom, not implemented all at once.
     affected.
 
 ### Group 2 — Migrate messaging from `BaseComponent` to Adventure/MiniMessage
-- [ ] `Messages.java` — remove `net.md_5.bungee.api.ChatColor`/`BaseComponent`/`ComponentBuilder`/`TextComponent`
+- [x] `Messages.java` — remove `net.md_5.bungee.api.ChatColor`/`BaseComponent`/`ComponentBuilder`/`TextComponent`
   imports; add `net.kyori.adventure.text.Component`, `net.kyori.adventure.text.minimessage.MiniMessage`,
   `net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer`.
   - Replace `messageToComponent(String)` (was `BaseComponent[]`) with a method returning `Component`: detect
@@ -87,15 +87,15 @@ checked off top to bottom, not implemented all at once.
     `messages.yml` files while letting the bundled default move to MiniMessage tags.*
   - `getRichMessage(...)` (×2 overloads) return type changes from `BaseComponent[]` to `Component`.
   - `getMessage`/`getCleanMessage` (plain-`String` helpers) are untouched — they never touched `BaseComponent`.
-- [ ] `BaseCommand.java` — no direct bungee imports exist here (it only consumes `Messages`' static-imported
+- [x] `BaseCommand.java` — no direct bungee imports exist here (it only consumes `Messages`' static-imported
   helpers), so changing `getRichMessage`'s return type should resolve the existing `sender.sendMessage(...)`
   calls onto the `Audience.sendMessage(Component)` overload automatically. Compile and confirm no call site
   needs a manual edit; fix any ambiguous-overload errors if they surface rather than pre-emptively rewriting
   all 68 sites.
-- [ ] `WebhookHandler.java:170,175` — `BaseComponent[] components = Messages.messageToComponent(rawMsg); ...
+- [x] `WebhookHandler.java:170,175` — `BaseComponent[] components = Messages.messageToComponent(rawMsg); ...
   p.sendMessage(components);` → `Component component = Messages.messageToComponent(rawMsg); ...
   p.sendMessage(component);`. Swap the `BaseComponent` import for `Component`.
-- [ ] `src/main/resources/messages.yml` — rewrite all 68 keys from `&`-codes to MiniMessage tags (e.g.
+- [x] `src/main/resources/messages.yml` — rewrite all 68 keys from `&`-codes to MiniMessage tags (e.g.
   `&7[&aMine&bCI&dCD&7] &r` → `<gray>[<green>Mine<aqua>CI<light_purple>CD<gray>] `). Keep `{placeholder}` tokens
   exactly as-is (substituted via `String.replace` before MiniMessage parsing — no syntax collision with
   MiniMessage's `<tag>` format). Update the file's header comment to document the new authoring format and note
@@ -103,6 +103,39 @@ checked off top to bottom, not implemented all at once.
 - Verify: compiles; manually diff a sampling of rendered messages before/after to confirm colors match; simulate
   an existing user by placing a `&`-coded on-disk `messages.yml` in the plugin data folder and confirm it still
   renders correctly via the fallback path.
+
+**Known gap, found after landing (boss bar titles render literal MiniMessage tags):** `getCleanMessage(...)`
+strips only legacy `&[0-9a-fk-or]` codes via regex. Now that `messages.yml` is 100% MiniMessage tags (zero `&`
+codes remain), that regex is a no-op — `getCleanMessage` returns the raw tagged source unchanged. Every single
+`getCleanMessage` call site (all 33 of them, 29 distinct `bossbar-*` keys, across `BaseCommand.java`,
+`GitUtils.java`, `Script.java`, `WebhookHandler.java`) feeds `MineCICD.addBar`/`changeBar`'s `String title`
+straight into legacy `org.bukkit.boss.BossBar` (`Bukkit.createBossBar`/`BossBar#setTitle`), which doesn't parse
+MiniMessage — players see the literal `<gray>[<green>...` tags in the boss bar. `getRichMessage`'s 68 call
+sites (all routed through `Audience.sendMessage(Component)`) and `getMessage`'s call sites (all explicitly
+routed through `Messages.messageToComponent(...)` before sending) are unaffected — chat renders correctly.
+- **Fix scope decision:** the actual Adventure `net.kyori.adventure.bossbar.BossBar` type migration (title
+  becomes `Component`, `BarColor`/`BarStyle` become `BossBar.Color`/`Overlay` — both map 1:1 for every value
+  this plugin uses: `BLUE`/`GREEN`/`RED`/`YELLOW` and `SOLID`→`PROGRESS`/`SEGMENTED_12`→`NOTCHED_12`) is folded
+  into **Group 5** below rather than done as a standalone fix now — Group 5 already rewrites every line touching
+  `addBar`/`changeBar`/`removeBar` for scheduler-safety, and Adventure's per-viewer `Audience.showBossBar`/
+  `hideBossBar` model is the same per-player dispatch Group 5 is already moving into `FoliaScheduler.runForPlayer`;
+  splitting the type swap out would mean editing those same lines twice.
+  - Once Group 5 lands, boss bars take `Component` directly via `getRichMessage`, and `getCleanMessage` is no
+    longer needed for boss bars at all.
+  - The visible bug itself doesn't require waiting for Group 5, though: a narrow, isolated fix — have
+    `getCleanMessage` parse via `messageToComponent(...)` and flatten with
+    `PlainTextComponentSerializer.plainText().serialize(...)` instead of the stale regex — fixes it without
+    touching `addBar`/`changeBar`/`removeBar` or any scheduler code, and won't be redone by Group 5's later
+    type swap. Left unapplied pending a decision on timing.
+- **Every other `getMessage`/`getRichMessage` consumer was checked for the same failure mode; all resolve to
+  Adventure-aware sinks.** One fragile-but-working case, not a bug: `Script.java`'s `script-error-console`
+  messages are built via plain `getMessage(...)`, stored in a `String`, and thrown as `Exception.getMessage()`
+  before being fed back into `getRichMessage("script-failed", ...)`'s `{error}` variable — the MiniMessage tags
+  survive that round-trip fine since the combined string is parsed once via `messageToComponent` at the end.
+  But `MineCICD.logError(e)` also logs that same raw tagged string straight to the console/log file, so tags
+  show up unrendered there. Not a regression — the equivalent `&`-coded string leaked into the log the same way
+  pre-migration — and not something to fix, just recorded as the only other consumer that touches unparsed
+  MiniMessage source outside of `getCleanMessage`.
 
 ### Group 3 — New `FoliaScheduler` helper (unused until later groups)
 New file `src/main/java/ml/konstanius/minecicd/FoliaScheduler.java` with four static helpers, one per scheduler
@@ -129,18 +162,34 @@ bucket:
   a real risk, not a theoretical one.
 - Verify: compiles, same semantics on Paper.
 
-### Group 5 — Boss bars: `busyBars` → `ConcurrentHashMap`; route mutation through global/entity schedulers
-- [ ] `MineCICD.java:35` — `HashMap` → `ConcurrentHashMap`. *Concurrent put/remove/iterate from multiple
-  scheduler threads.*
-- [ ] `MineCICD.java` `addBar` — keep `createBossBar`/map `put` synchronous (so an immediately-following
-  `changeBar` call doesn't race a deferred map population); dispatch only `bar.addPlayer(p)` per-player via
-  `FoliaScheduler.runForPlayer`.
-- [ ] `MineCICD.java` `changeBar` — wrap in `FoliaScheduler.runGlobal` (a bar can span players in many regions —
-  no single owning region).
-- [ ] `MineCICD.java` `removeBar` — swap `Bukkit.getScheduler().runTaskTimer/runTaskLater` for
-  `Bukkit.getGlobalRegionScheduler().runAtFixedRate/runDelayed`. Known caveat: cleanup scheduled from
-  `onDisable()` during full server shutdown is best-effort (cosmetic only).
-- Verify: compiles; Paper's shim runs callbacks near-immediately, so behavior is unchanged there.
+### Group 5 — Boss bars: `busyBars` → `ConcurrentHashMap`; route mutation through global/entity schedulers;
+migrate to Adventure `BossBar`
+- [ ] `MineCICD.java:35` — `HashMap<String, BossBar>` → `ConcurrentHashMap<String, BossBar>`, where `BossBar` is
+  now `net.kyori.adventure.bossbar.BossBar` (see below), not `org.bukkit.boss.BossBar`. *Concurrent put/remove/
+  iterate from multiple scheduler threads.*
+- [ ] Swap `org.bukkit.boss.BossBar`/`BarColor`/`BarStyle` for `net.kyori.adventure.bossbar.BossBar`/
+  `BossBar.Color`/`BossBar.Overlay` everywhere they're referenced (`MineCICD.java`, `BaseCommand.java`,
+  `GitUtils.java`, `Script.java`, `WebhookHandler.java`). Folded in here from the Group 2 gap noted above, since
+  it touches the exact same lines this group already rewrites for scheduler-safety. Mapping (1:1, no lossy
+  cases for anything this plugin uses): `BarColor.BLUE/GREEN/RED/YELLOW` → `BossBar.Color.BLUE/GREEN/RED/YELLOW`;
+  `BarStyle.SOLID` → `BossBar.Overlay.PROGRESS`; `BarStyle.SEGMENTED_12` → `BossBar.Overlay.NOTCHED_12`.
+  `Bukkit.createBossBar(title, color, style)` → `BossBar.bossBar(component, progress, color, overlay)`.
+- [ ] `MineCICD.java` `addBar` — title param becomes `Component` (fed from `getRichMessage(...)` instead of
+  `getCleanMessage(...)` at every call site — retires `getCleanMessage`'s use for boss bars, closing the Group 2
+  gap noted above for good instead of just patching the regex). Keep bar construction/map `put` synchronous (so
+  an immediately-following `changeBar` call doesn't race a deferred map population); dispatch only
+  `player.showBossBar(bar)` per-player via `FoliaScheduler.runForPlayer` (replaces `bar.addPlayer(p)`).
+- [ ] `MineCICD.java` `changeBar` — `bar.setTitle(title)`/`.setColor(...)`/`.setStyle(...)` → `bar.name(component)`/
+  `.color(...)`/`.overlay(...)`. Wrap in `FoliaScheduler.runGlobal` (a bar can span players in many regions — no
+  single owning region).
+- [ ] `MineCICD.java` `removeBar` — `bar.removeAll()` → per-player `player.hideBossBar(bar)` (Adventure has no
+  bulk `removeAll`; iterate `Bukkit.getOnlinePlayers()` the same way `addBar` does). Swap
+  `Bukkit.getScheduler().runTaskTimer/runTaskLater` for `Bukkit.getGlobalRegionScheduler().runAtFixedRate/
+  runDelayed`. Known caveat: cleanup scheduled from `onDisable()` during full server shutdown is best-effort
+  (cosmetic only).
+- Verify: compiles; Paper's shim runs callbacks near-immediately, so behavior is unchanged there; manually
+  confirm boss bar titles render MiniMessage tags correctly in-game (the Group 2 gap's actual symptom) and that
+  color/style still match what `BarColor`/`BarStyle` produced before.
 
 ### Group 6 — `BaseCommand.java`: async scheduler swap
 - [ ] `BaseCommand.java:53` — `Bukkit.getScheduler().runTaskAsynchronously(...)` → `Bukkit.getAsyncScheduler().runNow(...)`.

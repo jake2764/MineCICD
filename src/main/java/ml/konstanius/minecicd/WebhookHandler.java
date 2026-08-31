@@ -2,7 +2,7 @@ package ml.konstanius.minecicd;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import net.md_5.bungee.api.chat.BaseComponent;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
@@ -167,12 +167,12 @@ public class WebhookHandler implements HttpHandler {
                         put("changes", finalChanges);
                     }});
 
-                    BaseComponent[] components = Messages.messageToComponent(rawMsg);
+                    Component component = Messages.messageToComponent(rawMsg);
 
                     for (Player p : Bukkit.getOnlinePlayers()) {
                         if (p.hasPermission("minecicd.notify")) {
                             try {
-                                p.sendMessage(components);
+                                p.sendMessage(component);
                             } catch (Exception e) {
                                 MineCICD.logError(e);
                             }
