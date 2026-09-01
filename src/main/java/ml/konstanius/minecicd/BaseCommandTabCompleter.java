@@ -179,7 +179,7 @@ public class BaseCommandTabCompleter implements TabCompleter {
                 try (Git git = Git.open(new File("."))) {
                     ArrayList<String> list = new ArrayList<>();
 
-                    Iterable<RevCommit> commits = git.log().call();
+                    Iterable<RevCommit> commits = git.log().setMaxCount(50).call();
                     for (RevCommit commit : commits) {
                         list.add(commit.getName());
                     }
@@ -199,7 +199,7 @@ public class BaseCommandTabCompleter implements TabCompleter {
                 try (Git git = Git.open(new File("."))) {
                     ArrayList<String> list = new ArrayList<>();
 
-                    Iterable<RevCommit> commits = git.log().call();
+                    Iterable<RevCommit> commits = git.log().setMaxCount(50).call();
                     for (RevCommit commit : commits) {
                         list.add(commit.getName());
                     }

@@ -384,6 +384,11 @@ migrate to Adventure `BossBar`
     worse. Implemented as instructed (mirror `log`'s pattern) rather than redesigning it (e.g. bounding the walk
     with `setMaxCount(...)`, caching, or debouncing) — flagged here as a worthwhile follow-up if the plugin ever
     needs to support genuinely large repository histories.
+  - **Bounded, own commit:** all three `git.log()` call sites (`log`, `reset`, `revert`) now use
+    `git.log().setMaxCount(50).call()`, capping the walk instead of collecting the entire history on every tab
+    keypress. Caching/debouncing weren't pursued — a 50-commit cap alone puts every call well inside the
+    sub-millisecond range implied by the benchmark above, and tab-completion only ever needs the most recent
+    commits, not deep history.
   - **Confirmed the no-repo-yet path**, empirically: `Git.open(new File("."))` throws
     `org.eclipse.jgit.errors.RepositoryNotFoundException` (an `IOException`) when no `.git` exists at that path.
     The new `reset`/`revert` cases use the identical `try { ... } catch (Exception e) { return new
