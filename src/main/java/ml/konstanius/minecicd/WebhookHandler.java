@@ -264,9 +264,9 @@ public class WebhookHandler implements HttpHandler {
                     }
 
                     if (restart) {
-                        Bukkit.shutdown();
+                        FoliaScheduler.runGlobal(Bukkit::shutdown);
                     } else if (globalReload) {
-                        Bukkit.reload();
+                        FoliaScheduler.runGlobal(Bukkit::reload);
                     }
 
                     MineCICD.changeBar(bar, Messages.getRichMessage("bossbar-webhook-success", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
