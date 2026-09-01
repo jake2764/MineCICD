@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 import static ml.konstanius.minecicd.MineCICD.log;
@@ -222,7 +223,7 @@ public class WebhookHandler implements HttpHandler {
                             }
 
                             try {
-                                MineCICD.plugin.getServer().getScheduler().callSyncMethod(MineCICD.plugin, () -> {
+                                FoliaScheduler.callGlobal(() -> {
                                     String pluginStripped = plugin;
                                     // up until first "-" or " " or "." or "_"
                                     int index = pluginStripped.indexOf("-");
@@ -255,7 +256,7 @@ public class WebhookHandler implements HttpHandler {
                                         MineCICD.logError(e);
                                     }
                                     return null;
-                                }).get();
+                                }).get(30, TimeUnit.SECONDS);
                             } catch (Exception e) {
                                 MineCICD.logError(e);
                             }

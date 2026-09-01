@@ -30,14 +30,33 @@ public abstract class FoliaScheduler {
 
     /**
      * Replaces the old {@code callSyncMethod(...).get()} pattern - Folia has no direct equivalent, since
-     * there is no single main thread to hop onto. Runs the callable on the global scheduler and completes
-     * the returned future with its result (or exception).
+     * there is no single main thread to hop onto. Runs the callable on the global region scheduler and
+     * completes the returned future with its result (or exception).
      * <p>
-     * Only block on the returned future's {@code .get()} from a thread that is <b>not</b> itself a
-     * region/global thread - blocking from inside a scheduler thread while waiting on a task queued to
-     * that same scheduler can self-deadlock.
+     * <b>Invariant: every caller must already be running on an async-scheduler worker</b> - i.e. inside a
+     * {@link #runAsync(Runnable)} body - and never on a region thread, the global thread, or (on regular
+     * Paper) the main server thread. Only such a caller may safely block on the returned future's
+     * {@code .get()}: blocking from a region/global tick thread while waiting on a task queued to the
+     * global scheduler deadlocks that tick loop forever, with no exception thrown - the task can never
+     * run because the thread that would run it is parked in {@code .get()}. This is a convention each
+     * call site must uphold; it is <b>not enforced by the compiler</b>.
+     * <p>
+     * As a defensive backstop, this method checks the calling thread on entry and throws
+     * {@link IllegalStateException} rather than handing back a future that could only ever deadlock. A
+     * loud, immediate crash is strictly better than a silently hung thread.
+     *
+     * @throws IllegalStateException if called from a region thread, the global thread, or the main
+     *                               server thread (i.e. anything other than an async-scheduler worker)
      */
     public static <T> CompletableFuture<T> callGlobal(Callable<T> task) {
+        if (Bukkit.isPrimaryThread() || Bukkit.isGlobalTickThread()) {
+            throw new IllegalStateException(
+                    "FoliaScheduler.callGlobal() was called from tick thread '" + Thread.currentThread().getName()
+                            + "'. Blocking on its result would deadlock that region/global tick loop forever "
+                            + "(no exception, just a stopped thread). callGlobal() must only be called from an "
+                            + "async-scheduler worker - i.e. from inside a FoliaScheduler.runAsync(...) body.");
+        }
+
         CompletableFuture<T> future = new CompletableFuture<>();
         Bukkit.getGlobalRegionScheduler().run(plugin, scheduledTask -> {
             try {

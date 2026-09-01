@@ -239,17 +239,41 @@ migrate to Adventure `BossBar`
   `shutdown`/`reload` sites confirmed untouched (Groups 9-10), file still compiles mid-migration.
 
 ### Group 9 — Replace `callSyncMethod(...).get()` (GitUtils x4, WebhookHandler x1)
-- [ ] `GitUtils.java:339,381,448,489` and `WebhookHandler.java:226-259` — `callSyncMethod(...).get()` →
-  `FoliaScheduler.callGlobal(...).get(30, TimeUnit.SECONDS)`. *Folia has no `callSyncMethod` equivalent;
+- [x] `GitUtils.java` (4 sites, actual lines 337/379/446/487 — plan's 339/381/448/489 had drifted) and
+  `WebhookHandler.java:225` — `MineCICD.plugin.getServer().getScheduler().callSyncMethod(MineCICD.plugin, ...).get()`
+  → `FoliaScheduler.callGlobal(...).get(30, TimeUnit.SECONDS)`. *Folia has no `callSyncMethod` equivalent;
   `callGlobal` is the closest concept, wrapped in a `CompletableFuture` to preserve the blocking-until-done
   ergonomics this code needs (sequential plugin unload/load).* The bounded timeout is added defensive hygiene
-  while touching the line, not itself Folia-required.
+  while touching the line, not itself Folia-required. `import java.util.concurrent.TimeUnit;` added to both
+  files. All 5 catch blocks already catch `Exception`, so the new `TimeoutException` needs no new handling.
 - Blocking `.get()` is safe here specifically because every call site is reached only from an async-scheduler
   worker (never a region/global thread) — this is a convention to preserve, not compiler-enforced.
+  **Trace verified before implementing (all three entry points):**
+  - *Command* (`/minecicd pull`, incl. the `experimental-jar-loading` plugman sub-paths): `BaseCommand.onCommand`
+    does only the permission/busy check on its calling thread (Paper main; Folia player→region or console→global
+    thread), then `FoliaScheduler.runAsync(...)` — the whole switch body incl. `GitUtils.pull()` runs on an
+    AsyncScheduler worker.
+  - *Webhook*: `WebhookHandler.handle` runs on the `com.sun.net.httpserver` dispatcher thread (`setExecutor(null)`
+    → inline on that JDK thread, not a Bukkit thread at all); everything from line 62 on — `GitUtils.pull()` and
+    the `WebhookHandler:225` site — is inside `FoliaScheduler.runAsync(...)`, i.e. an AsyncScheduler worker.
+  - *onEnable / onDisable*: neither reaches `pull()` or any `callSyncMethod` site. `Migration.migrate()` has no
+    such references; `MineCICD.reload()` (also reachable from the `reload` command) touches config/messages/
+    gitignore/branch/secret/webhook only. So the global-thread deadlock path the guard below protects against is
+    not currently exercised — but it is not structurally prevented either.
+- **Addition beyond the plan — runtime deadlock guard in `FoliaScheduler.callGlobal`.** On entry it checks
+  `Bukkit.isPrimaryThread() || Bukkit.isGlobalTickThread()` (both present and un-deprecated in paper-api 26.2 —
+  `Server.isPrimaryThread()` is true for any Folia tick thread, region or global, and for the Paper main thread;
+  `isGlobalTickThread()` is the explicit global-region check) and throws `IllegalStateException` naming the
+  offending thread instead of returning a future whose `.get()` could only ever deadlock that tick loop
+  (silently, no exception, just a stopped thread). A loud crash beats a silent hang.
+- **Addition beyond the plan — `callGlobal` Javadoc** now states the invariant plainly: every caller must
+  already be on an async worker; this is a convention, not compiler-enforced; the guard is only a backstop.
 - **Known limitation, not something to fix:** individual-plugin-reload depends on the third-party PlugManX
   plugin's own Folia-readiness, which is outside this codebase's control. Document in `Readme.md` for anyone
   enabling `webhooks.allow-individual-reload` / `experimental-jar-loading` on Folia-family servers.
-- Verify: compiles, unchanged behavior on Paper.
+- Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`, 11 source files recompiled, only the
+  pre-existing unrelated `Migration.java` `getPluginLoader()` deprecation warning. Behavior on Paper unchanged
+  (the guard's condition is false on an async worker, which is where every call site already runs).
 
 ### Group 10 — `WebhookHandler.java`: `Bukkit.shutdown()` / `Bukkit.reload()` through global scheduler
 - [ ] `WebhookHandler.java:266-270` — wrap both calls in `FoliaScheduler.runGlobal(...)`. *These currently run

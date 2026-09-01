@@ -33,6 +33,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 import static ml.konstanius.minecicd.Messages.getRichMessage;
@@ -333,7 +334,7 @@ public abstract class GitUtils {
                                             String command = "plugman unload " + pluginStripped;
                                             try {
                                                 String finalPluginStripped = pluginStripped;
-                                                MineCICD.plugin.getServer().getScheduler().callSyncMethod(MineCICD.plugin, () -> {
+                                                FoliaScheduler.callGlobal(() -> {
                                                     try {
                                                         MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
                                                     } catch (Exception e) {
@@ -341,7 +342,7 @@ public abstract class GitUtils {
                                                         MineCICD.logError(e);
                                                     }
                                                     return null;
-                                                }).get();
+                                                }).get(30, TimeUnit.SECONDS);
                                             } catch (Exception e) {
                                                 MineCICD.log("Failed to unload plugin " + pluginStripped, Level.SEVERE);
                                                 MineCICD.logError(e);
@@ -375,7 +376,7 @@ public abstract class GitUtils {
                                             String command = "plugman load " + pluginStripped;
                                             try {
                                                 String finalPluginStripped = pluginStripped;
-                                                MineCICD.plugin.getServer().getScheduler().callSyncMethod(MineCICD.plugin, () -> {
+                                                FoliaScheduler.callGlobal(() -> {
                                                     try {
                                                         MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
                                                     } catch (Exception e) {
@@ -383,7 +384,7 @@ public abstract class GitUtils {
                                                         MineCICD.logError(e);
                                                     }
                                                     return null;
-                                                }).get();
+                                                }).get(30, TimeUnit.SECONDS);
                                             } catch (Exception e) {
                                                 MineCICD.log("Failed to load plugin " + pluginStripped, Level.SEVERE);
                                                 MineCICD.logError(e);
@@ -442,7 +443,7 @@ public abstract class GitUtils {
                                     String command = "plugman unload " + pluginStripped;
                                     try {
                                         String finalPluginStripped = pluginStripped;
-                                        MineCICD.plugin.getServer().getScheduler().callSyncMethod(MineCICD.plugin, () -> {
+                                        FoliaScheduler.callGlobal(() -> {
                                             try {
                                                 MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
                                             } catch (Exception e) {
@@ -450,7 +451,7 @@ public abstract class GitUtils {
                                                 MineCICD.logError(e);
                                             }
                                             return null;
-                                        }).get();
+                                        }).get(30, TimeUnit.SECONDS);
                                     } catch (Exception e) {
                                         MineCICD.log("Failed to unload plugin " + pluginStripped, Level.SEVERE);
                                         MineCICD.logError(e);
@@ -483,7 +484,7 @@ public abstract class GitUtils {
                                 String command = "plugman load " + pluginStripped;
                                 try {
                                     String finalPluginStripped = pluginStripped;
-                                    MineCICD.plugin.getServer().getScheduler().callSyncMethod(MineCICD.plugin, () -> {
+                                    FoliaScheduler.callGlobal(() -> {
                                         try {
                                             MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
                                         } catch (Exception e) {
@@ -491,7 +492,7 @@ public abstract class GitUtils {
                                             MineCICD.logError(e);
                                         }
                                         return null;
-                                    }).get();
+                                    }).get(30, TimeUnit.SECONDS);
                                 } catch (Exception e) {
                                     MineCICD.log("Failed to load plugin " + pluginStripped, Level.SEVERE);
                                     MineCICD.logError(e);
