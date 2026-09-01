@@ -276,10 +276,10 @@ migrate to Adventure `BossBar`
   (the guard's condition is false on an async worker, which is where every call site already runs).
 
 ### Group 10 — `WebhookHandler.java`: `Bukkit.shutdown()` / `Bukkit.reload()` through global scheduler
-- [ ] `WebhookHandler.java:266-270` — wrap both calls in `FoliaScheduler.runGlobal(...)`. *These currently run
+- [x] `WebhookHandler.java:266-270` — wrap both calls in `FoliaScheduler.runGlobal(...)`. *These currently run
   directly on the async webhook thread with no hop at all — whole-server lifecycle actions need
   global-scheduler coordination across regions.*
-- Verify: compiles, one extra hop on Paper, no functional difference.
+- Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`.
 
 ### Group 11 — `Script.java`: drop redundant nested scheduler hop, fix unsynchronized result flags
 - [ ] `Script.java:50-128` — collapse the outer `runTask` + redundant inner `runTask` (which returns before
