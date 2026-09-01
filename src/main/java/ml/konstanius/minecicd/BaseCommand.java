@@ -1,6 +1,7 @@
 package ml.konstanius.minecicd;
 
 import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -52,7 +53,7 @@ public class BaseCommand implements CommandExecutor {
             switch (subCommand) {
                 case "add": {
                     if (args.length != 2) {
-                        sender.sendMessage(getRichMessage("add-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("add-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -66,7 +67,7 @@ public class BaseCommand implements CommandExecutor {
                     for (String c : children) {
                         File next = new File(current, c);
                         if (!next.exists()) {
-                            sender.sendMessage(getRichMessage("add-failed", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("add-failed", true, new HashMap<String, String>() {{
                                 put("error", "Target path does not exist");
                             }}));
                             return;
@@ -76,14 +77,14 @@ public class BaseCommand implements CommandExecutor {
 
                     if (child.endsWith("/") || child.endsWith("\\")) {
                         if (!current.isDirectory()) {
-                            sender.sendMessage(getRichMessage("add-failed", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("add-failed", true, new HashMap<String, String>() {{
                                 put("error", "Target path is not a directory");
                             }}));
                             return;
                         }
                     } else {
                         if (current.isDirectory()) {
-                            sender.sendMessage(getRichMessage("add-failed", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("add-failed", true, new HashMap<String, String>() {{
                                 put("error", "Target path is a directory");
                             }}));
                             return;
@@ -101,20 +102,20 @@ public class BaseCommand implements CommandExecutor {
                         addedAmount = GitUtils.add(current, author);
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("add-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("add-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
 
-                    sender.sendMessage(getRichMessage("add-success", true, new HashMap<String, String>() {{
+                    reply(sender, getRichMessage("add-success", true, new HashMap<String, String>() {{
                         put("amount", String.valueOf(addedAmount));
                     }}));
                     break;
                 }
                 case "remove": {
                     if (args.length != 2) {
-                        sender.sendMessage(getRichMessage("remove-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("remove-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -128,7 +129,7 @@ public class BaseCommand implements CommandExecutor {
                     for (String c : children) {
                         File next = new File(current, c);
                         if (!next.exists()) {
-                            sender.sendMessage(getRichMessage("remove-failed", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("remove-failed", true, new HashMap<String, String>() {{
                                 put("error", "Target path does not exist");
                             }}));
                             return;
@@ -138,14 +139,14 @@ public class BaseCommand implements CommandExecutor {
 
                     if (child.endsWith("/") || child.endsWith("\\")) {
                         if (!current.isDirectory()) {
-                            sender.sendMessage(getRichMessage("remove-failed", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("remove-failed", true, new HashMap<String, String>() {{
                                 put("error", "Target path is not a directory");
                             }}));
                             return;
                         }
                     } else {
                         if (current.isDirectory()) {
-                            sender.sendMessage(getRichMessage("remove-failed", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("remove-failed", true, new HashMap<String, String>() {{
                                 put("error", "Target path is a directory");
                             }}));
                             return;
@@ -163,20 +164,20 @@ public class BaseCommand implements CommandExecutor {
                         removedAmount = GitUtils.remove(current, author);
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("remove-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("remove-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
 
-                    sender.sendMessage(getRichMessage("remove-success", true, new HashMap<String, String>() {{
+                    reply(sender, getRichMessage("remove-success", true, new HashMap<String, String>() {{
                         put("amount", String.valueOf(removedAmount));
                     }}));
                     break;
                 }
                 case "pull": {
                     if (args.length != 1 && args.length != 2) {
-                        sender.sendMessage(getRichMessage("pull-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("pull-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -186,7 +187,7 @@ public class BaseCommand implements CommandExecutor {
                     if (args.length == 2 && args[1].equalsIgnoreCase("force")) {
                         forceOverwriteChanges = true;
                     } else if (args.length == 2) {
-                        sender.sendMessage(getRichMessage("pull-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("pull-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -195,11 +196,11 @@ public class BaseCommand implements CommandExecutor {
                     if (!GitUtils.getLocalChanges().isEmpty() && !forceOverwriteChanges) {
                         String bar = MineCICD.addBar(getRichMessage("bossbar-pull-aborted-changes", true), BossBar.Color.YELLOW, BossBar.Overlay.NOTCHED_12);
                         MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
-                        sender.sendMessage(getRichMessage("pull-aborted", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("pull-aborted", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         for (String change : GitUtils.getLocalChanges()) {
-                            sender.sendMessage(getRichMessage("pull-change", false, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("pull-change", false, new HashMap<String, String>() {{
                                 put("change", change);
                             }}));
                         }
@@ -211,22 +212,22 @@ public class BaseCommand implements CommandExecutor {
                         pulled = GitUtils.pull();
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("pull-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("pull-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
 
                     if (pulled) {
-                        sender.sendMessage(getRichMessage("pull-success", true));
+                        reply(sender, getRichMessage("pull-success", true));
                     } else {
-                        sender.sendMessage(getRichMessage("pull-no-changes", true));
+                        reply(sender, getRichMessage("pull-no-changes", true));
                     }
                     break;
                 }
                 case "push": {
                     if (args.length < 2) {
-                        sender.sendMessage(getRichMessage("push-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("push-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -244,18 +245,18 @@ public class BaseCommand implements CommandExecutor {
                         GitUtils.push(message, author);
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("push-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("push-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
 
-                    sender.sendMessage(getRichMessage("push-success", true));
+                    reply(sender, getRichMessage("push-success", true));
                     break;
                 }
                 case "reset": {
                     if (args.length != 2) {
-                        sender.sendMessage(getRichMessage("reset-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("reset-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -268,7 +269,7 @@ public class BaseCommand implements CommandExecutor {
                     }
 
                     if (commit.length() != 40) {
-                        sender.sendMessage(getRichMessage("reset-invalid-commit", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("reset-invalid-commit", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -278,18 +279,18 @@ public class BaseCommand implements CommandExecutor {
                         GitUtils.reset(commit);
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("reset-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("reset-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
 
-                    sender.sendMessage(getRichMessage("reset-success", true));
+                    reply(sender, getRichMessage("reset-success", true));
                     break;
                 }
                 case "revert": {
                     if (args.length != 2) {
-                        sender.sendMessage(getRichMessage("revert-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("revert-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -302,7 +303,7 @@ public class BaseCommand implements CommandExecutor {
                     }
 
                     if (commit.length() != 40) {
-                        sender.sendMessage(getRichMessage("revert-invalid-commit", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("revert-invalid-commit", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -312,18 +313,18 @@ public class BaseCommand implements CommandExecutor {
                         GitUtils.revert(commit);
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("revert-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("revert-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
 
-                    sender.sendMessage(getRichMessage("revert-success", true));
+                    reply(sender, getRichMessage("revert-success", true));
                     break;
                 }
                 case "rollback": {
                     if (args.length != 3) {
-                        sender.sendMessage(getRichMessage("rollback-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("rollback-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -338,14 +339,14 @@ public class BaseCommand implements CommandExecutor {
                         calendar.setTime(new SimpleDateFormat("dd.MM.yyyy HH:mm:ss").parse(dateTime));
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("rollback-invalid-date", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("rollback-invalid-date", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
                     }
 
                     if (calendar.after(Calendar.getInstance())) {
-                        sender.sendMessage(getRichMessage("rollback-future-date", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("rollback-future-date", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -355,18 +356,18 @@ public class BaseCommand implements CommandExecutor {
                         GitUtils.rollback(calendar);
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("rollback-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("rollback-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
 
-                    sender.sendMessage(getRichMessage("rollback-success", true));
+                    reply(sender, getRichMessage("rollback-success", true));
                     break;
                 }
                 case "log": {
                     if (args.length != 2) {
-                        sender.sendMessage(getRichMessage("log-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("log-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -422,10 +423,10 @@ public class BaseCommand implements CommandExecutor {
                             }
 
                             messageBuilder.append(getMessage("log-list-end", false));
-                            sender.sendMessage(Messages.messageToComponent(messageBuilder.toString()));
+                            reply(sender, Messages.messageToComponent(messageBuilder.toString()));
                         } catch (Exception e) {
                             MineCICD.logError(e);
-                            sender.sendMessage(getRichMessage("log-failed", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("log-failed", true, new HashMap<String, String>() {{
                                 put("error", e.getMessage());
                             }}));
                             return;
@@ -437,7 +438,7 @@ public class BaseCommand implements CommandExecutor {
                             }
 
                             if (arg.length() != 40) {
-                                sender.sendMessage(getRichMessage("log-invalid-commit", true, new HashMap<String, String>() {{
+                                reply(sender, getRichMessage("log-invalid-commit", true, new HashMap<String, String>() {{
                                     put("label", label);
                                 }}));
                                 return;
@@ -491,11 +492,11 @@ public class BaseCommand implements CommandExecutor {
                                     put("message", finalCommitMsg);
                                     put("changes", finalChanges);
                                 }});
-                                sender.sendMessage(Messages.messageToComponent(rawMsg));
+                                reply(sender, Messages.messageToComponent(rawMsg));
                             }
                         } catch (Exception e) {
                             MineCICD.logError(e);
-                            sender.sendMessage(getRichMessage("log-failed", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("log-failed", true, new HashMap<String, String>() {{
                                 put("error", e.getMessage());
                             }}));
                             return;
@@ -505,7 +506,7 @@ public class BaseCommand implements CommandExecutor {
                 }
                 case "reload": {
                     if (args.length != 1) {
-                        sender.sendMessage(getRichMessage("reload-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("reload-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -515,12 +516,12 @@ public class BaseCommand implements CommandExecutor {
                         MineCICD.reload();
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("reload-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("reload-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
-                    sender.sendMessage(getRichMessage("reload-success", true));
+                    reply(sender, getRichMessage("reload-success", true));
 
                     String bar = MineCICD.addBar(getRichMessage("bossbar-reloaded", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
                     MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
@@ -528,14 +529,14 @@ public class BaseCommand implements CommandExecutor {
                 }
                 case "diff": {
                     if (args.length != 2) {
-                        sender.sendMessage(getRichMessage("diff-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("diff-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
                     }
 
                     if (!args[1].equalsIgnoreCase("local") && !args[1].equalsIgnoreCase("remote")) {
-                        sender.sendMessage(getRichMessage("diff-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("diff-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -555,35 +556,35 @@ public class BaseCommand implements CommandExecutor {
                         }
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("diff-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("diff-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
                     }
 
                     if (args[1].equalsIgnoreCase("remote")) {
-                        sender.sendMessage(getRichMessage("diff-remote-header", false));
+                        reply(sender, getRichMessage("diff-remote-header", false));
                     } else {
-                        sender.sendMessage(getRichMessage("diff-local-header", false));
+                        reply(sender, getRichMessage("diff-local-header", false));
                     }
 
                     if (changes.isEmpty()) {
-                        sender.sendMessage(getRichMessage("diff-no-changes", false));
+                        reply(sender, getRichMessage("diff-no-changes", false));
                     } else {
                         for (String change : changes) {
-                            sender.sendMessage(getRichMessage("diff-line", false, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("diff-line", false, new HashMap<String, String>() {{
                                 put("change", change);
                             }}));
                         }
                     }
 
-                    sender.sendMessage(getRichMessage("diff-end", false));
+                    reply(sender, getRichMessage("diff-end", false));
 
                     break;
                 }
                 case "status": {
                     if (args.length != 1) {
-                        sender.sendMessage(getRichMessage("status-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("status-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -613,7 +614,7 @@ public class BaseCommand implements CommandExecutor {
                     }
 
                     int finalRemoteChanges = remoteChanges;
-                    sender.sendMessage(getRichMessage("status", true, new HashMap<String, String>() {{
+                    reply(sender, getRichMessage("status", true, new HashMap<String, String>() {{
                         put("remote", remote);
                         put("branch", branch);
                         put("webhook-status", String.valueOf(webHookEnabled));
@@ -624,14 +625,14 @@ public class BaseCommand implements CommandExecutor {
                     break;
                 }
                 case "help": {
-                    sender.sendMessage(getRichMessage("help", false, new HashMap<String, String>() {{
+                    reply(sender, getRichMessage("help", false, new HashMap<String, String>() {{
                         put("label", label);
                     }}));
                     break;
                 }
                 case "script": {
                     if (args.length != 2) {
-                        sender.sendMessage(getRichMessage("script-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("script-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -645,7 +646,7 @@ public class BaseCommand implements CommandExecutor {
                         Script.run(script);
                     } catch (Exception e) {
                         MineCICD.logError(e);
-                        sender.sendMessage(getRichMessage("script-failed", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("script-failed", true, new HashMap<String, String>() {{
                             put("error", e.getMessage());
                         }}));
                         return;
@@ -654,7 +655,7 @@ public class BaseCommand implements CommandExecutor {
                 }
                 case "resolve": {
                     if (args.length != 2) {
-                        sender.sendMessage(getRichMessage("resolve-usage", true, new HashMap<String, String>() {{
+                        reply(sender, getRichMessage("resolve-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
@@ -666,12 +667,12 @@ public class BaseCommand implements CommandExecutor {
                                 GitUtils.mergeAbort();
                             } catch (Exception e) {
                                 MineCICD.logError(e);
-                                sender.sendMessage(getRichMessage("resolve-failed-merge-abort", true, new HashMap<String, String>() {{
+                                reply(sender, getRichMessage("resolve-failed-merge-abort", true, new HashMap<String, String>() {{
                                     put("error", e.getMessage());
                                 }}));
                                 return;
                             }
-                            sender.sendMessage(getRichMessage("resolve-success-merge-abort", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("resolve-success-merge-abort", true, new HashMap<String, String>() {{
                                 put("label", label);
                             }}));
                             break;
@@ -681,12 +682,12 @@ public class BaseCommand implements CommandExecutor {
                                 GitUtils.repoReset();
                             } catch (Exception e) {
                                 MineCICD.logError(e);
-                                sender.sendMessage(getRichMessage("resolve-failed-repo-reset", true, new HashMap<String, String>() {{
+                                reply(sender, getRichMessage("resolve-failed-repo-reset", true, new HashMap<String, String>() {{
                                     put("error", e.getMessage());
                                 }}));
                                 return;
                             }
-                            sender.sendMessage(getRichMessage("resolve-success-repo-reset", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("resolve-success-repo-reset", true, new HashMap<String, String>() {{
                                 put("label", label);
                             }}));
                             break;
@@ -696,10 +697,10 @@ public class BaseCommand implements CommandExecutor {
                                 RevCommit head = git.log().setMaxCount(1).call().iterator().next();
                                 GitUtils.reset(head.getName());
 
-                                sender.sendMessage(getRichMessage("resolve-success-reset-local-changes", true));
+                                reply(sender, getRichMessage("resolve-success-reset-local-changes", true));
                             } catch (Exception e) {
                                 MineCICD.logError(e);
-                                sender.sendMessage(getRichMessage("resolve-failed-reset-local-changes", true, new HashMap<String, String>() {{
+                                reply(sender, getRichMessage("resolve-failed-reset-local-changes", true, new HashMap<String, String>() {{
                                     put("error", e.getMessage());
                                 }}));
                                 return;
@@ -707,7 +708,7 @@ public class BaseCommand implements CommandExecutor {
                             break;
                         }
                         default: {
-                            sender.sendMessage(getRichMessage("resolve-usage", true, new HashMap<String, String>() {{
+                            reply(sender, getRichMessage("resolve-usage", true, new HashMap<String, String>() {{
                                 put("label", label);
                             }}));
                             break;
@@ -716,7 +717,7 @@ public class BaseCommand implements CommandExecutor {
                     break;
                 }
                 default: {
-                    sender.sendMessage(getRichMessage("invalid-subcommand", true, new HashMap<String, String>() {{
+                    reply(sender, getRichMessage("invalid-subcommand", true, new HashMap<String, String>() {{
                         put("label", label);
                     }}));
                     break;
@@ -725,5 +726,19 @@ public class BaseCommand implements CommandExecutor {
         });
 
         return true;
+    }
+
+    /**
+     * Replies to a command sender with a {@link Component}. Once Group 6 moved the switch body onto the async
+     * scheduler worker, replies to a {@link Player} sender need to hop back onto that player's entity scheduler
+     * (they may be owned by a different region than whatever thread is currently running); console is unbound
+     * and safe to message directly from any thread.
+     */
+    private static void reply(CommandSender sender, Component message) {
+        if (sender instanceof Player) {
+            FoliaScheduler.runForPlayer((Player) sender, p -> p.sendMessage(message));
+        } else {
+            sender.sendMessage(message);
+        }
     }
 }

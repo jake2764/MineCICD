@@ -211,12 +211,17 @@ migrate to Adventure `BossBar`
 - Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`, lambda body needed no internal changes.
 
 ### Group 7 — `BaseCommand.java`: reply via sender's entity scheduler
-- [ ] Add `private static void reply(CommandSender, Component)` — routes through `FoliaScheduler.runForPlayer`
+- [x] Add `private static void reply(CommandSender, Component)` — routes through `FoliaScheduler.runForPlayer`
   when sender is a `Player`, direct call otherwise (console is unbound/safe). *`Component`, not `BaseComponent[]`,
   since Group 2 already migrated `Messages`' return types.*
-- [ ] Replace all `sender.sendMessage(...)` call sites in the switch body with `reply(sender, ...)`. *After
-  Group 6, these all run on the async worker, off whatever region thread owns the sending player.*
-- Verify: compiles; Paper's entity scheduler runs near-instantly, no perceptible latency added.
+- [x] Replace all `sender.sendMessage(...)` call sites in the switch body with `reply(sender, ...)`. *After
+  Group 6, these all run on the async worker, off whatever region thread owns the sending player.* 65 call sites
+  converted (all of them inside the `FoliaScheduler.runAsync` lambda, including the two `Messages.
+  messageToComponent(...)`-based ones in the `log` case). The two `sender.sendMessage(...)` calls outside the
+  async block (permission-denied and busy-lock replies, both still on whatever thread called `onCommand`) were
+  deliberately left as direct calls — they're synchronous, pre-dispatch, and out of scope for this group.
+- Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`; Paper's entity scheduler runs
+  near-instantly, no perceptible latency added.
 
 ### Group 8 — `WebhookHandler.java`: async wrapper, atomic busy-lock spin, per-player notify, console dispatch hop
 - [ ] `WebhookHandler.java:63` — `runTaskAsynchronously` → `Bukkit.getAsyncScheduler().runNow(...)`.
