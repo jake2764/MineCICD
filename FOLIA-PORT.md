@@ -288,3 +288,15 @@ migrate to Adventure `BossBar`
 - After Groups 1-11: manually smoke-test on a regular Paper server (`/minecicd` subcommands, webhook trigger,
   boss bar, chat message colors) to confirm no regression before Folia-family support is claimed.
 - After Group 12: repeat the smoke test on an actual **CanvasMC 26.2** server jar.
+
+## Post-port follow-ups (found during in-game testing, not part of the port itself)
+
+- **`reset`/`revert` don't tab-complete commit hashes, unlike `log`.**
+  `BaseCommandTabCompleter.getUnfiltered`'s switch (`BaseCommandTabCompleter.java:65-199`) has cases for `add`,
+  `remove`, `diff`, `resolve`, `script`, `log` — anything else, including `reset` and `revert`, falls through to
+  `default: return new ArrayList<>();`, so pressing tab after `/minecicd reset ` or `/minecicd revert ` suggests
+  nothing. `log`'s case (lines 178-196) opens the repo and lists every commit hash via `git.log()` plus page
+  numbers; `reset` and `revert` take the same kind of argument (a 40-char commit hash or a commit URL, per
+  `BaseCommand.java`'s `reset`/`revert` cases) but have no equivalent lookup. Confirmed pre-existing: this file
+  has no scheduler/Adventure/messaging content and hasn't been touched by Groups 1-8. **Not fixed** — recorded
+  here only, per explicit instruction not to touch it as part of the port.
