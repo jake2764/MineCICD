@@ -59,8 +59,8 @@ public class WebhookHandler implements HttpHandler {
                 return;
             }
 
-            Bukkit.getScheduler().runTaskAsynchronously(MineCICD.plugin, () -> {
-                while (MineCICD.busyLock.get()) {
+            FoliaScheduler.runAsync(() -> {
+                while (!MineCICD.busyLock.compareAndSet(false, true)) {
                     try {
                         Thread.sleep(100);
                     } catch (InterruptedException e) {
@@ -70,8 +70,6 @@ public class WebhookHandler implements HttpHandler {
 
                 String bar = MineCICD.addBar(Messages.getRichMessage("bossbar-webhook-trigger", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
                 try {
-                    MineCICD.busyLock.set(true);
-
                     String oldHead = GitUtils.getCurrentRevision();
                     boolean updated = GitUtils.pull();
                     if (!updated) {
@@ -170,17 +168,19 @@ public class WebhookHandler implements HttpHandler {
 
                     for (Player p : Bukkit.getOnlinePlayers()) {
                         if (p.hasPermission("minecicd.notify")) {
-                            try {
-                                p.sendMessage(component);
-                            } catch (Exception e) {
-                                MineCICD.logError(e);
-                            }
+                            FoliaScheduler.runForPlayer(p, player -> {
+                                try {
+                                    player.sendMessage(component);
+                                } catch (Exception e) {
+                                    MineCICD.logError(e);
+                                }
+                            });
                         }
                     }
 
                     for (String cmd : commands) {
                         try {
-                            Bukkit.getScheduler().runTask(MineCICD.plugin, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd));
+                            FoliaScheduler.runGlobal(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd));
                         } catch (Exception e) {
                             MineCICD.logError(e);
                         }

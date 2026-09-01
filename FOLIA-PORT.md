@@ -224,17 +224,19 @@ migrate to Adventure `BossBar`
   near-instantly, no perceptible latency added.
 
 ### Group 8 — `WebhookHandler.java`: async wrapper, atomic busy-lock spin, per-player notify, console dispatch hop
-- [ ] `WebhookHandler.java:63` — `runTaskAsynchronously` → `Bukkit.getAsyncScheduler().runNow(...)`.
-- [ ] `WebhookHandler.java:64-74` — collapse wait-loop + set into
+- [x] `WebhookHandler.java:63` — `runTaskAsynchronously` → `Bukkit.getAsyncScheduler().runNow(...)`. Implemented
+  as `FoliaScheduler.runAsync(...)`, same rationale as Group 6.
+- [x] `WebhookHandler.java:64-74` — collapse wait-loop + set into
   `while (!MineCICD.busyLock.compareAndSet(false, true)) { sleep(100); }`, closing the residual race window left
-  by Group 4's minimal transform.
-- [ ] `WebhookHandler.java:172-180` — per-player notify loop dispatches `p.sendMessage(component)` (singular
+  by Group 4's minimal transform. The now-redundant `MineCICD.busyLock.set(true);` inside the `try` block was
+  removed — the CAS loop itself is the acquire.
+- [x] `WebhookHandler.java:172-180` — per-player notify loop dispatches `p.sendMessage(component)` (singular
   `Component`, per Group 2) through `FoliaScheduler.runForPlayer`. *Currently runs with zero thread-hop — already
   unsafe on Paper, UB on Folia.*
-- [ ] `WebhookHandler.java:184` — `Bukkit.getScheduler().runTask(...)` → `FoliaScheduler.runGlobal(...)` for the
+- [x] `WebhookHandler.java:184` — `Bukkit.getScheduler().runTask(...)` → `FoliaScheduler.runGlobal(...)` for the
   console `dispatchCommand`. *Console isn't owned by any region — global bucket.*
-- Verify: compiles; `callSyncMethod`/`shutdown`/`reload` sites untouched here (Groups 9-10), file still compiles
-  mid-migration.
+- Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`, no new warnings; `callSyncMethod`/
+  `shutdown`/`reload` sites confirmed untouched (Groups 9-10), file still compiles mid-migration.
 
 ### Group 9 — Replace `callSyncMethod(...).get()` (GitUtils x4, WebhookHandler x1)
 - [ ] `GitUtils.java:339,381,448,489` and `WebhookHandler.java:226-259` — `callSyncMethod(...).get()` →
