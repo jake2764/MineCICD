@@ -1,7 +1,6 @@
 package ml.konstanius.minecicd;
 
 import net.kyori.adventure.bossbar.BossBar;
-import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -49,7 +48,7 @@ public class BaseCommand implements CommandExecutor {
             return true;
         }
 
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        FoliaScheduler.runAsync(() -> {
             switch (subCommand) {
                 case "add": {
                     if (args.length != 2) {

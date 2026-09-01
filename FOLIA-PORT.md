@@ -202,9 +202,13 @@ migrate to Adventure `BossBar`
   directly. Removed `getCleanMessage` from `Messages.java` entirely rather than leaving it unused.
 
 ### Group 6 — `BaseCommand.java`: async scheduler swap
-- [ ] `BaseCommand.java:53` — `Bukkit.getScheduler().runTaskAsynchronously(...)` → `Bukkit.getAsyncScheduler().runNow(...)`.
-  *Command body is all git/JGit I/O — the async bucket, not global.*
-- Verify: compiles, lambda body needs no internal changes.
+- [x] `BaseCommand.java:53` — `Bukkit.getScheduler().runTaskAsynchronously(...)` → `Bukkit.getAsyncScheduler().runNow(...)`.
+  *Command body is all git/JGit I/O — the async bucket, not global.* Implemented as `FoliaScheduler.runAsync(...)`
+  rather than inlining `Bukkit.getAsyncScheduler().runNow(...)` directly — behaviorally identical (that's exactly
+  what `runAsync` wraps, per Group 3), but keeps the raw Paper scheduler API confined to `FoliaScheduler` instead
+  of leaking into `BaseCommand.java` too. `Bukkit` import dropped from `BaseCommand.java` — no longer referenced
+  anywhere else in the file.
+- Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`, lambda body needed no internal changes.
 
 ### Group 7 — `BaseCommand.java`: reply via sender's entity scheduler
 - [ ] Add `private static void reply(CommandSender, Component)` — routes through `FoliaScheduler.runForPlayer`
