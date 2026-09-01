@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Scanner;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 
 import static ml.konstanius.minecicd.Messages.getMessage;
@@ -45,9 +47,9 @@ public abstract class Script {
 
             List<String> lines = Files.readAllLines(scriptFile.toPath().toAbsolutePath());
 
-            final int[] result = {-1};
-            final String[] output = {""};
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            final AtomicInteger result = new AtomicInteger(-1);
+            final AtomicReference<String> output = new AtomicReference<>("");
+            FoliaScheduler.runGlobal(() -> {
                 try {
                     for (int i = 0; i < lines.size(); i++) {
                         String line = lines.get(i);
@@ -60,10 +62,10 @@ public abstract class Script {
                                 ProcessBuilder b = new ProcessBuilder(line.substring(3).split(" "));
                                 b.inheritIO();
                                 Process p = b.start();
-                                result[0] = p.waitFor();
+                                result.set(p.waitFor());
                             } catch (Exception e) {
                                 int finalI = i;
-                                output[0] = getMessage(
+                                output.set(getMessage(
                                         "script-error-console",
                                         true,
                                         new HashMap<String, String>() {{
@@ -72,47 +74,45 @@ public abstract class Script {
                                             put("command", line);
                                             put("error", e.getMessage());
                                         }}
-                                );
-                                result[0] = 1;
+                                ));
+                                result.set(1);
                                 break;
                             }
                         } else {
-                            int finalI = i;
-                            Bukkit.getScheduler().runTask(plugin, () -> {
-                                try {
-                                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line);
-                                    result[0] = 0;
-                                } catch (Exception e) {
-                                    output[0] = getMessage(
-                                            "script-error-console",
-                                            true,
-                                            new HashMap<String, String>() {{
-                                                put("script", script);
-                                                put("line", String.valueOf(finalI + 1));
-                                                put("command", line);
-                                                put("error", e.getMessage());
-                                            }}
-                                    );
-                                    result[0] = 1;
-                                }
-                            }).getOwner();
-                            if (result[0] == 1) {
+                            try {
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line);
+                                result.set(0);
+                            } catch (Exception e) {
+                                int finalI = i;
+                                output.set(getMessage(
+                                        "script-error-console",
+                                        true,
+                                        new HashMap<String, String>() {{
+                                            put("script", script);
+                                            put("line", String.valueOf(finalI + 1));
+                                            put("command", line);
+                                            put("error", e.getMessage());
+                                        }}
+                                ));
+                                result.set(1);
+                            }
+                            if (result.get() == 1) {
                                 break;
                             }
                         }
 
-                        if (result[0] != 0) {
+                        if (result.get() != 0) {
                             int finalI = i;
-                            output[0] = getMessage(
+                            output.set(getMessage(
                                     "script-error-console",
                                     true,
                                     new HashMap<String, String>() {{
                                         put("script", script);
                                         put("line", String.valueOf(finalI + 1));
                                         put("command", line);
-                                        put("error", "Exited with exit code " + result[0]);
+                                        put("error", "Exited with exit code " + result.get());
                                     }}
-                            );
+                            ));
                             break;
                         }
                     }
@@ -121,12 +121,12 @@ public abstract class Script {
                 }
             });
 
-            while (result[0] == -1) {
+            while (result.get() == -1) {
                 Thread.sleep(100);
             }
 
-            if (result[0] != 0) {
-                throw new Exception(output[0]);
+            if (result.get() != 0) {
+                throw new Exception(output.get());
             }
 
             MineCICD.changeBar(bar, Messages.getRichMessage("bossbar-script-success", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);

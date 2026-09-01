@@ -282,17 +282,22 @@ migrate to Adventure `BossBar`
 - Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`.
 
 ### Group 11 — `Script.java`: drop redundant nested scheduler hop, fix unsynchronized result flags
-- [ ] `Script.java:50-128` — collapse the outer `runTask` + redundant inner `runTask` (which returns before
+- [x] `Script.java:50-128` — collapse the outer `runTask` + redundant inner `runTask` (which returns before
   completion via non-blocking `.getOwner()`) into a single `FoliaScheduler.runGlobal(...)` wrapping the whole
-  line loop.
-- [ ] `int[] result` / `String[] output` → `AtomicInteger` / `AtomicReference<String>`. *No visibility guarantee
+  line loop. **Confirmed before implementing, not assumed:** the inner `runTask(...).getOwner()` call never
+  blocked — `getOwner()` just returns the owning plugin — and Bukkit's single-threaded scheduler doesn't
+  re-enter its pending queue until the *outer* task's `run()` returns, so the `if (result[0] == 1) break;`
+  check immediately following the inner schedule call always ran before the inner task itself ever executed.
+  The inner hop provided no real ordering guarantee to begin with; collapsing it makes `dispatchCommand` run
+  synchronously in line with the loop instead of fixing a real synchronization point.
+- [x] `int[] result` / `String[] output` → `AtomicInteger` / `AtomicReference<String>`. *No visibility guarantee
   between writer (scheduled task thread) and the busy-waiting caller thread under the Java Memory Model —
   incidentally masked on Paper by scheduler-related memory barriers, a real hang risk once Folia's genuinely
   parallel threads remove that incidental protection.*
 - Known limitation: long scripts / `! <shell>` steps still occupy the global scheduler thread for their
   duration, same as they occupied the main thread before — not a new regression, out of scope to redesign as
   per-line async.
-- Verify: compiles, unchanged behavior on Paper.
+- Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`.
 
 ### Group 12 — Flip `folia-supported: true`, refresh docs (last commit)
 - [ ] `plugin.yml` — add `folia-supported: true`. *Hard load-time gate shared by the whole Folia family,
