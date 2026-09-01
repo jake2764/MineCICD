@@ -268,9 +268,10 @@ migrate to Adventure `BossBar`
   (silently, no exception, just a stopped thread). A loud crash beats a silent hang.
 - **Addition beyond the plan — `callGlobal` Javadoc** now states the invariant plainly: every caller must
   already be on an async worker; this is a convention, not compiler-enforced; the guard is only a backstop.
-- **Known limitation, not something to fix:** individual-plugin-reload depends on the third-party PlugManX
-  plugin's own Folia-readiness, which is outside this codebase's control. Document in `Readme.md` for anyone
-  enabling `webhooks.allow-individual-reload` / `experimental-jar-loading` on Folia-family servers.
+- **Correction (Group 12):** this originally flagged individual-plugin-reload as depending on PlugManX's own
+  Folia-readiness, an open question outside this codebase's control, and called for a Readme caveat. Confirmed
+  PlugManX is Folia-compatible, so no caveat is needed — `webhooks.allow-individual-reload` /
+  `experimental-jar-loading` need no special warning on Folia-family servers.
 - Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`, 11 source files recompiled, only the
   pre-existing unrelated `Migration.java` `getPluginLoader()` deprecation warning. Behavior on Paper unchanged
   (the guard's condition is false on an async worker, which is where every call site already runs).
@@ -300,15 +301,19 @@ migrate to Adventure `BossBar`
 - Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`.
 
 ### Group 12 — Flip `folia-supported: true`, refresh docs (last commit)
-- [ ] `plugin.yml` — add `folia-supported: true`. *Hard load-time gate shared by the whole Folia family,
+- [x] `plugin.yml` — add `folia-supported: true`. *Hard load-time gate shared by the whole Folia family,
   including CanvasMC — must only be set once every prior group has landed.*
-- [ ] `Readme.md` — add a "Folia-family support" section: min Paper API 26.2 / Java 25, Spigot no longer
-  supported, PlugManX caveat from Group 9, plus a note on the MiniMessage authoring format from Group 2. Say
-  **"Folia-family servers, including CanvasMC"** rather than "Folia" alone, since CanvasMC — the actual
-  deployment target — is a Folia fork with its own faster release cadence, not Folia itself.
+- [x] `Readme.md` — added a "Folia-family support" section: min Paper API 26.2 / Java 25, Spigot no longer
+  supported, plus a note on the MiniMessage authoring format from Group 2. Says **"Folia-family servers,
+  including CanvasMC"** rather than "Folia" alone, since CanvasMC — the actual deployment target — is a Folia
+  fork with its own faster release cadence, not Folia itself. The PlugManX caveat originally planned here was
+  dropped: PlugManX is confirmed Folia-compatible (see the Group 9 correction above), so there's nothing to
+  warn about.
+- [x] Version bumped `2.2.1` → `2.3` in `pom.xml`, `plugin.yml`, and the `Readme.md` version banner, alongside
+  this group's changes.
 - Verify end-to-end on a **real CanvasMC 26.2 server jar** (first commit where the plugin will actually be
   allowed to load): `/minecicd pull`, `/minecicd push`, trigger a webhook, exercise
-  individual-reload/`experimental-jar-loading` if PlugManX is available on Canvas.
+  individual-reload/`experimental-jar-loading`.
 
 ## Verification summary
 - After each group: `mvn -q clean compile` (and ideally `mvn -q clean package`) must succeed. Always

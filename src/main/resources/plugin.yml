@@ -1,7 +1,8 @@
 name: MineCICD
-version: '2.2.1'
+version: '2.3'
 main: ml.konstanius.minecicd.MineCICD
 api-version: '26.2'
+folia-supported: true
 prefix: MineCICD
 load: STARTUP
 softdepend:

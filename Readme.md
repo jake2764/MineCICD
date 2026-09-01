@@ -13,7 +13,7 @@
 <hr style="border: 1px solid green;">
 <h2 style="color:red">Updating from MineCICD 1.* to 2.0 will reset the config! See Migration steps below</h2>
 
-# MineCICD 2.1.2
+# MineCICD 2.3
 #### Paper 26.2+ (Java 25+) — Spigot no longer supported
 ## Continuous Integration, Continuous Delivery - Now for Minecraft Servers
 
@@ -117,6 +117,17 @@ This feature is disabled by default, to enable it, do the following:
 - Enable the `experimental-jar-loading` option in the config.yml and reload MineCICD (`/minecicd reload`)
 
 This will unload and load plugins if their jarfiles change, are removed. or new ones are added
+
+## Folia-family support
+MineCICD supports Folia-family servers, including CanvasMC. Requirements:
+- Paper API 26.2 or newer, running on Java 25+ (see the version banner above) — Spigot is no longer supported.
+- `folia-supported: true` is set in `plugin.yml`.
+
+### Messages authoring format
+`messages.yml` is authored using [MiniMessage](https://docs.advntr.dev/minimessage/format.html) tags (e.g.
+`<gray>`, `<green>`) rather than legacy `&`-codes. If you have an existing customized `messages.yml` using
+`&`-codes, it will keep working unchanged via an automatic legacy-format fallback — you do not need to migrate
+it, though the bundled defaults and any new file you author should use MiniMessage tags.
 
 ## Commands
 - `minecicd pull` - Pulls the latest changes from the remote or sets up the local repository if run for the first time.
