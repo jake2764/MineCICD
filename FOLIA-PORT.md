@@ -289,6 +289,48 @@ migrate to Adventure `BossBar`
   boss bar, chat message colors) to confirm no regression before Folia-family support is claimed.
 - After Group 12: repeat the smoke test on an actual **CanvasMC 26.2** server jar.
 
+## Message-system hardening (found during in-game testing, fixed separately from the port)
+
+- **`log <hash>` (and independently, the webhook notification) rendered literal MiniMessage tags.** Root
+  cause: `BaseCommand.java`'s `log <hash>` branch and `WebhookHandler.java`'s webhook notification both built
+  their `{changes}` placeholder from hardcoded legacy `&`-codes (`&a+`, `&c-`, `&b#`, `&7No changes`) left over
+  from before Group 2 — Group 2 only migrated `messages.yml`, never these inline Java literals. Once
+  substituted into `log-single-commit`/`webhook-event` (both pure MiniMessage since Group 2), the assembled
+  string contained both `<tag>` syntax and `&`-codes; `Messages.messageToComponent`'s legacy-detection regex
+  matched the leftover `&`-codes and routed the *whole* message through `LegacyComponentSerializer` instead of
+  MiniMessage, which doesn't understand `<gray>`/`<green>` tags — they passed through as literal text. Fixed
+  (commit converting the 8 literals to MiniMessage tags): `&a`→`<green>`, `&c`→`<red>`, `&b`→`<aqua>`,
+  `&7`→`<gray>`.
+- **The legacy/MiniMessage decision itself was a live injection risk, hardened separately.**
+  `messageToComponent`'s auto-detection ran on the fully-*assembled* string (template + substituted
+  `{placeholder}` values), so arbitrary content flowing through `{message}` (git commit messages) or `{error}`
+  (exception text) containing a literal `&`-code could flip an otherwise-MiniMessage message into the legacy
+  branch — the exact failure mode above, just from user/exception content instead of a hardcoded literal.
+  Hardened in `Messages.java` (separate commit from the literal-conversion fix above, since it's a message-system
+  behavior change, not port work):
+  - **Decide format from the raw template, not the assembled string** (`Messages.isLegacyTemplate(key, prefixed)`)
+    — checks the on-disk `messages.yml` value for a key (and the `prefix` template too, if applicable) *before*
+    any `{placeholder}` substitution. `getMessage`/`getRichMessage` and the three direct `messageToComponent`
+    callers (`log <hash>`, the `log <page>` list view, the webhook notification) all decide this way now, so
+    substituted content can never influence which serializer runs.
+  - **Escape `<` (only `<`, not `>`) in `{message}`/`{error}` substitutions when the destination is MiniMessage**
+    — these are the two placeholders that carry genuinely arbitrary freeform text (commit messages, exception
+    text); `\<` renders as a literal `<` character rather than being read as tag-open syntax. Deliberately
+    *not* applied to every substituted value — `{changes}` is built by the plugin itself using intentional
+    MiniMessage tags (the fix above), and blanket-escaping would have neutralized those tags too. Confirmed via
+    a standalone test harness run against the real code path before committing: a commit message
+    `fix <config> parsing & retry` renders with `<config>` shown as literal characters and `&` untouched (not
+    misread as a color code), while `{changes}`'s `<green>+ path` still renders as actual green color.
+    `>` needs no escaping — MiniMessage only treats it specially while closing an already-open tag, so with `<`
+    escaped a lone `>` is inert; escaping it anyway left an unconsumed literal backslash (verified, then
+    reverted) since MiniMessage has no `\>` escape.
+  - No equivalent escape exists for the legacy `&`-code format (no backslash-escape convention), so a legacy
+    branch is unaffected either way — the same residual risk that has always existed for arbitrary text on
+    Bukkit/Spigot's legacy chat-color system, not something this port introduced or was asked to close.
+  - Options C (decide format once per whole file) and D (drop legacy support entirely) were considered and
+    explicitly not taken — C loses support for a partially hand-migrated custom file, D breaks Group 2's
+    backward-compatibility promise for existing legacy-format installs.
+
 ## Post-port follow-ups (found during in-game testing, not part of the port itself)
 
 - **`reset`/`revert` don't tab-complete commit hashes, unlike `log`.**

@@ -423,7 +423,10 @@ public class BaseCommand implements CommandExecutor {
                             }
 
                             messageBuilder.append(getMessage("log-list-end", false));
-                            reply(sender, Messages.messageToComponent(messageBuilder.toString()));
+                            boolean legacy = Messages.isLegacyTemplate("log-list-header", false)
+                                    || Messages.isLegacyTemplate("log-list-line", false)
+                                    || Messages.isLegacyTemplate("log-list-end", false);
+                            reply(sender, Messages.messageToComponent(messageBuilder.toString(), legacy));
                         } catch (Exception e) {
                             MineCICD.logError(e);
                             reply(sender, getRichMessage("log-failed", true, new HashMap<String, String>() {{
@@ -492,7 +495,7 @@ public class BaseCommand implements CommandExecutor {
                                     put("message", finalCommitMsg);
                                     put("changes", finalChanges);
                                 }});
-                                reply(sender, Messages.messageToComponent(rawMsg));
+                                reply(sender, Messages.messageToComponent(rawMsg, Messages.isLegacyTemplate("log-single-commit", false)));
                             }
                         } catch (Exception e) {
                             MineCICD.logError(e);

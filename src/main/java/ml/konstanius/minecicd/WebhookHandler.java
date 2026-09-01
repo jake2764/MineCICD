@@ -164,7 +164,7 @@ public class WebhookHandler implements HttpHandler {
                         put("changes", finalChanges);
                     }});
 
-                    Component component = Messages.messageToComponent(rawMsg);
+                    Component component = Messages.messageToComponent(rawMsg, Messages.isLegacyTemplate("webhook-event", false));
 
                     for (Player p : Bukkit.getOnlinePlayers()) {
                         if (p.hasPermission("minecicd.notify")) {
