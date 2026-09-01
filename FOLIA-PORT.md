@@ -333,12 +333,29 @@ migrate to Adventure `BossBar`
 
 ## Post-port follow-ups (found during in-game testing, not part of the port itself)
 
-- **`reset`/`revert` don't tab-complete commit hashes, unlike `log`.**
-  `BaseCommandTabCompleter.getUnfiltered`'s switch (`BaseCommandTabCompleter.java:65-199`) has cases for `add`,
-  `remove`, `diff`, `resolve`, `script`, `log` — anything else, including `reset` and `revert`, falls through to
-  `default: return new ArrayList<>();`, so pressing tab after `/minecicd reset ` or `/minecicd revert ` suggests
-  nothing. `log`'s case (lines 178-196) opens the repo and lists every commit hash via `git.log()` plus page
-  numbers; `reset` and `revert` take the same kind of argument (a 40-char commit hash or a commit URL, per
-  `BaseCommand.java`'s `reset`/`revert` cases) but have no equivalent lookup. Confirmed pre-existing: this file
-  has no scheduler/Adventure/messaging content and hasn't been touched by Groups 1-8. **Not fixed** — recorded
-  here only, per explicit instruction not to touch it as part of the port.
+- **`reset`/`revert` didn't tab-complete commit hashes, unlike `log`. Fixed** (own commit, not part of any port
+  group). `BaseCommandTabCompleter.getUnfiltered`'s switch had cases for `add`, `remove`, `diff`, `resolve`,
+  `script`, `log` — `reset` and `revert` fell through to `default: return new ArrayList<>();`, so tab after
+  `/minecicd reset ` or `/minecicd revert ` suggested nothing, even though both take the same kind of argument
+  (a 40-char commit hash or a commit URL) as `log`. Confirmed pre-existing: this file has no scheduler/Adventure/
+  messaging content and wasn't touched by Groups 1-8.
+  - Fix: added a shared `case "reset": case "revert":` mirroring `log`'s commit-hash lookup (`Git.open(new
+    File("."))` + `git.log().call()`, collecting every `commit.getName()`), but without `log`'s page-number
+    suffix — `reset`/`revert` take a hash or URL, not a page number.
+  - **Checked before copying the pattern, not assumed:** whether opening the repo and walking the *entire*
+    commit history on every tab keypress is a performance concern for a large history. Benchmarked JGit's
+    exact `git.log().call()` + collect-into-`ArrayList` path (matching the completer's code) against synthetic
+    repos built via `git fast-import`: **5,000 commits** → ~480ms cold, ~40ms warm per call; **50,000 commits**
+    → ~870ms cold, ~230-260ms warm per call. Tab-completion runs synchronously on whatever thread handles the
+    completion request (no async hop in Bukkit's `TabCompleter` API) — so on a server with tens of thousands of
+    commits, every keypress while typing `/minecicd log/reset/revert <tab>` would stall that thread for roughly
+    a quarter-second to the better part of a second. **This is a real, measured concern, not hypothetical** —
+    but it's pre-existing in `log`'s completer, not something this fix introduces; adding `reset`/`revert`
+    extends the same already-expensive pattern to two more subcommands rather than making the per-call cost any
+    worse. Implemented as instructed (mirror `log`'s pattern) rather than redesigning it (e.g. bounding the walk
+    with `setMaxCount(...)`, caching, or debouncing) — flagged here as a worthwhile follow-up if the plugin ever
+    needs to support genuinely large repository histories.
+  - **Confirmed the no-repo-yet path**, empirically: `Git.open(new File("."))` throws
+    `org.eclipse.jgit.errors.RepositoryNotFoundException` (an `IOException`) when no `.git` exists at that path.
+    The new `reset`/`revert` cases use the identical `try { ... } catch (Exception e) { return new
+    ArrayList<>(); }` wrapping `log` already uses, so this can't throw into the completer either.

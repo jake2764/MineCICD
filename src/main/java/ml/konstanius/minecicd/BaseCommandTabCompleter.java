@@ -194,6 +194,21 @@ public class BaseCommandTabCompleter implements TabCompleter {
                     return new ArrayList<>();
                 }
             }
+            case "reset":
+            case "revert": {
+                try (Git git = Git.open(new File("."))) {
+                    ArrayList<String> list = new ArrayList<>();
+
+                    Iterable<RevCommit> commits = git.log().call();
+                    for (RevCommit commit : commits) {
+                        list.add(commit.getName());
+                    }
+
+                    return list;
+                } catch (Exception e) {
+                    return new ArrayList<>();
+                }
+            }
             default:
                 return new ArrayList<>();
         }
