@@ -168,32 +168,38 @@ bucket:
 
 ### Group 5 — Boss bars: `busyBars` → `ConcurrentHashMap`; route mutation through global/entity schedulers;
 migrate to Adventure `BossBar`
-- [ ] `MineCICD.java:35` — `HashMap<String, BossBar>` → `ConcurrentHashMap<String, BossBar>`, where `BossBar` is
+- [x] `MineCICD.java:35` — `HashMap<String, BossBar>` → `ConcurrentHashMap<String, BossBar>`, where `BossBar` is
   now `net.kyori.adventure.bossbar.BossBar` (see below), not `org.bukkit.boss.BossBar`. *Concurrent put/remove/
   iterate from multiple scheduler threads.*
-- [ ] Swap `org.bukkit.boss.BossBar`/`BarColor`/`BarStyle` for `net.kyori.adventure.bossbar.BossBar`/
+- [x] Swap `org.bukkit.boss.BossBar`/`BarColor`/`BarStyle` for `net.kyori.adventure.bossbar.BossBar`/
   `BossBar.Color`/`BossBar.Overlay` everywhere they're referenced (`MineCICD.java`, `BaseCommand.java`,
   `GitUtils.java`, `Script.java`, `WebhookHandler.java`). Folded in here from the Group 2 gap noted above, since
   it touches the exact same lines this group already rewrites for scheduler-safety. Mapping (1:1, no lossy
   cases for anything this plugin uses): `BarColor.BLUE/GREEN/RED/YELLOW` → `BossBar.Color.BLUE/GREEN/RED/YELLOW`;
   `BarStyle.SOLID` → `BossBar.Overlay.PROGRESS`; `BarStyle.SEGMENTED_12` → `BossBar.Overlay.NOTCHED_12`.
   `Bukkit.createBossBar(title, color, style)` → `BossBar.bossBar(component, progress, color, overlay)`.
-- [ ] `MineCICD.java` `addBar` — title param becomes `Component` (fed from `getRichMessage(...)` instead of
+- [x] `MineCICD.java` `addBar` — title param becomes `Component` (fed from `getRichMessage(...)` instead of
   `getCleanMessage(...)` at every call site — retires `getCleanMessage`'s use for boss bars, closing the Group 2
   gap noted above for good instead of just patching the regex). Keep bar construction/map `put` synchronous (so
   an immediately-following `changeBar` call doesn't race a deferred map population); dispatch only
   `player.showBossBar(bar)` per-player via `FoliaScheduler.runForPlayer` (replaces `bar.addPlayer(p)`).
-- [ ] `MineCICD.java` `changeBar` — `bar.setTitle(title)`/`.setColor(...)`/`.setStyle(...)` → `bar.name(component)`/
+- [x] `MineCICD.java` `changeBar` — `bar.setTitle(title)`/`.setColor(...)`/`.setStyle(...)` → `bar.name(component)`/
   `.color(...)`/`.overlay(...)`. Wrap in `FoliaScheduler.runGlobal` (a bar can span players in many regions — no
   single owning region).
-- [ ] `MineCICD.java` `removeBar` — `bar.removeAll()` → per-player `player.hideBossBar(bar)` (Adventure has no
+- [x] `MineCICD.java` `removeBar` — `bar.removeAll()` → per-player `player.hideBossBar(bar)` (Adventure has no
   bulk `removeAll`; iterate `Bukkit.getOnlinePlayers()` the same way `addBar` does). Swap
   `Bukkit.getScheduler().runTaskTimer/runTaskLater` for `Bukkit.getGlobalRegionScheduler().runAtFixedRate/
   runDelayed`. Known caveat: cleanup scheduled from `onDisable()` during full server shutdown is best-effort
   (cosmetic only).
-- Verify: compiles; Paper's shim runs callbacks near-immediately, so behavior is unchanged there; manually
-  confirm boss bar titles render MiniMessage tags correctly in-game (the Group 2 gap's actual symptom) and that
-  color/style still match what `BarColor`/`BarStyle` produced before.
+- Verify: `mvn -q clean compile` succeeds — confirmed, `BUILD SUCCESS`, 11 source files recompiled, no new
+  warnings (pre-existing, unrelated deprecations only: `java.net.URL(String)` in `MineCICD.java`/`BaseCommand.java`,
+  `Plugin#getPluginLoader()` in `Migration.java`, `Runtime#exec(String)` in `GitSecret.java`). Manual in-game
+  confirmation that boss bar titles render MiniMessage tags correctly (the Group 2 gap's actual symptom) and that
+  color/style still match what `BarColor`/`BarStyle` produced before is still outstanding — not done as part of
+  this change.
+- **Group 2 gap closed:** `getCleanMessage` (both overloads) is now dead code — every call site listed in the
+  Group 2 gap note above was migrated to `getRichMessage`, which now feeds boss bar titles as `Component`
+  directly. Removed `getCleanMessage` from `Messages.java` entirely rather than leaving it unused.
 
 ### Group 6 — `BaseCommand.java`: async scheduler swap
 - [ ] `BaseCommand.java:53` — `Bukkit.getScheduler().runTaskAsynchronously(...)` → `Bukkit.getAsyncScheduler().runNow(...)`.

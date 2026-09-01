@@ -2,10 +2,9 @@ package ml.konstanius.minecicd;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.eclipse.jgit.api.Git;
@@ -69,14 +68,14 @@ public class WebhookHandler implements HttpHandler {
                     }
                 }
 
-                String bar = MineCICD.addBar(Messages.getCleanMessage("bossbar-webhook-trigger", true), BarColor.BLUE, BarStyle.SOLID);
+                String bar = MineCICD.addBar(Messages.getRichMessage("bossbar-webhook-trigger", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
                 try {
                     MineCICD.busyLock.set(true);
 
                     String oldHead = GitUtils.getCurrentRevision();
                     boolean updated = GitUtils.pull();
                     if (!updated) {
-                        MineCICD.changeBar(bar, Messages.getCleanMessage("bossbar-webhook-no-changes", true), BarColor.GREEN, BarStyle.SOLID);
+                        MineCICD.changeBar(bar, Messages.getRichMessage("bossbar-webhook-no-changes", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
                         MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
                         return;
                     }
@@ -269,11 +268,11 @@ public class WebhookHandler implements HttpHandler {
                         Bukkit.reload();
                     }
 
-                    MineCICD.changeBar(bar, Messages.getCleanMessage("bossbar-webhook-success", true), BarColor.GREEN, BarStyle.SOLID);
+                    MineCICD.changeBar(bar, Messages.getRichMessage("bossbar-webhook-success", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
                     MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
                 } catch (Exception e) {
                     MineCICD.logError(e);
-                    MineCICD.changeBar(bar, Messages.getCleanMessage("bossbar-webhook-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
+                    MineCICD.changeBar(bar, Messages.getRichMessage("bossbar-webhook-failed", true), BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
                     MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
                 } finally {
                     MineCICD.busyLock.set(false);

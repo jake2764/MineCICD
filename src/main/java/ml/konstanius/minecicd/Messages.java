@@ -46,18 +46,6 @@ public abstract class Messages {
         return msg;
     }
 
-    public static String getCleanMessage(String message, boolean prefixed) {
-        String msg = getMessage(message, prefixed);
-        msg = msg.replaceAll("(&[0-9a-fk-or])", "");
-        return msg;
-    }
-
-    public static String getCleanMessage(String message,boolean prefixed,  Map<String, String> variables) {
-        String msg = getMessage(message, prefixed, variables);
-        msg = msg.replaceAll("(&[0-9a-fk-or])", "");
-        return msg;
-    }
-
     public static Component getRichMessage(String message, boolean prefixed) {
         String fullMsg = getMessage(message, prefixed);
         return messageToComponent(fullMsg);

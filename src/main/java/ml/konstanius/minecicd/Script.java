@@ -1,8 +1,7 @@
 package ml.konstanius.minecicd;
 
+import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
 
 import java.io.File;
 import java.io.IOException;
@@ -39,7 +38,7 @@ public abstract class Script {
     public static void run(String script) throws Exception {
         boolean ownsBusy = MineCICD.busyLock.compareAndSet(false, true);
 
-        String bar = MineCICD.addBar(Messages.getCleanMessage("bossbar-script", true), BarColor.BLUE, BarStyle.SOLID);
+        String bar = MineCICD.addBar(Messages.getRichMessage("bossbar-script", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
         try {
             File scriptsFolder = new File(plugin.getDataFolder(), "scripts");
             File scriptFile = new File(scriptsFolder, script + ".sh");
@@ -130,10 +129,10 @@ public abstract class Script {
                 throw new Exception(output[0]);
             }
 
-            MineCICD.changeBar(bar, Messages.getCleanMessage("bossbar-script-success", true), BarColor.GREEN, BarStyle.SOLID);
+            MineCICD.changeBar(bar, Messages.getRichMessage("bossbar-script-success", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
         } catch (Exception e) {
-            MineCICD.changeBar(bar, Messages.getCleanMessage("bossbar-script-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
+            MineCICD.changeBar(bar, Messages.getRichMessage("bossbar-script-failed", true), BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             throw e;
         } finally {

@@ -1,8 +1,7 @@
 package ml.konstanius.minecicd;
 
+import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -195,7 +194,7 @@ public class BaseCommand implements CommandExecutor {
                     }
 
                     if (!GitUtils.getLocalChanges().isEmpty() && !forceOverwriteChanges) {
-                        String bar = MineCICD.addBar(getCleanMessage("bossbar-pull-aborted-changes", true), BarColor.YELLOW, BarStyle.SEGMENTED_12);
+                        String bar = MineCICD.addBar(getRichMessage("bossbar-pull-aborted-changes", true), BossBar.Color.YELLOW, BossBar.Overlay.NOTCHED_12);
                         MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
                         sender.sendMessage(getRichMessage("pull-aborted", true, new HashMap<String, String>() {{
                             put("label", label);
@@ -524,7 +523,7 @@ public class BaseCommand implements CommandExecutor {
                     }
                     sender.sendMessage(getRichMessage("reload-success", true));
 
-                    String bar = MineCICD.addBar(getCleanMessage("bossbar-reloaded", true), BarColor.GREEN, BarStyle.SOLID);
+                    String bar = MineCICD.addBar(getRichMessage("bossbar-reloaded", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
                     MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
                     break;
                 }

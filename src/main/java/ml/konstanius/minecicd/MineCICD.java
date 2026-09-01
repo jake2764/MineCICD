@@ -1,17 +1,16 @@
 package ml.konstanius.minecicd;
 
 import com.sun.net.httpserver.HttpServer;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
 import org.apache.commons.io.FileUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 
@@ -22,8 +21,8 @@ import java.io.InputStreamReader;
 import java.net.InetSocketAddress;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -33,7 +32,7 @@ public final class MineCICD extends JavaPlugin {
     public static Logger logger = Logger.getLogger("MineCICD");
     public static Plugin plugin;
     public static HttpServer webServer;
-    public static HashMap<String, BossBar> busyBars = new HashMap<>();
+    public static ConcurrentHashMap<String, BossBar> busyBars = new ConcurrentHashMap<>();
     public static final AtomicBoolean busyLock = new AtomicBoolean(false);
 
     @Override
@@ -164,29 +163,34 @@ public final class MineCICD extends JavaPlugin {
         logger.log(Level.SEVERE, stackTrace.toString());
     }
 
-    public static String addBar(String title, BarColor color, BarStyle style) {
+    public static String addBar(Component title, BossBar.Color color, BossBar.Overlay overlay) {
         if (!Config.getBoolean("bossbar.enabled")) return "";
         String random = String.valueOf(System.currentTimeMillis());
 
-        MineCICD.busyBars.put(random, Bukkit.createBossBar(title, color, style));
+        BossBar bar = BossBar.bossBar(title, 1.0f, color, overlay);
+        MineCICD.busyBars.put(random, bar);
 
         ArrayList<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
         players.removeIf(player -> !player.hasPermission("minecicd.notify"));
 
         for (Player player : players) {
-            MineCICD.busyBars.get(random).addPlayer(player);
+            FoliaScheduler.runForPlayer(player, p -> p.showBossBar(bar));
         }
 
         return random;
     }
 
-    public static void changeBar(String type, String title, BarColor color, BarStyle style) {
+    public static void changeBar(String type, Component title, BossBar.Color color, BossBar.Overlay overlay) {
         if (!Config.getBoolean("bossbar.enabled")) return;
         if (!MineCICD.busyBars.containsKey(type)) return;
 
-        MineCICD.busyBars.get(type).setTitle(title);
-        MineCICD.busyBars.get(type).setColor(color);
-        MineCICD.busyBars.get(type).setStyle(style);
+        FoliaScheduler.runGlobal(() -> {
+            BossBar bar = MineCICD.busyBars.get(type);
+            if (bar == null) return;
+            bar.name(title);
+            bar.color(color);
+            bar.overlay(overlay);
+        });
     }
 
     public static void removeBar(String type, int delay) {
@@ -195,21 +199,26 @@ public final class MineCICD extends JavaPlugin {
 
         if (delay > 0) {
             BossBar bar = MineCICD.busyBars.get(type);
-            BukkitTask task = Bukkit.getScheduler().runTaskTimer(MineCICD.plugin, () -> {
-                double currentProgress = bar.getProgress();
-                currentProgress -= (1.0 / (double) delay);
+            ScheduledTask task = Bukkit.getGlobalRegionScheduler().runAtFixedRate(MineCICD.plugin, scheduledTask -> {
+                float currentProgress = bar.progress();
+                currentProgress -= (1.0f / (float) delay);
                 if (currentProgress < 0) {
                     currentProgress = 0;
                 }
-                bar.setProgress(currentProgress);
+                bar.progress(currentProgress);
             }, 1, 1);
-            Bukkit.getScheduler().runTaskLater(MineCICD.plugin, () -> {
-                MineCICD.busyBars.get(type).removeAll();
+            Bukkit.getGlobalRegionScheduler().runDelayed(MineCICD.plugin, scheduledTask -> {
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    FoliaScheduler.runForPlayer(player, p -> p.hideBossBar(bar));
+                }
                 MineCICD.busyBars.remove(type);
                 task.cancel();
             }, delay);
         } else {
-            MineCICD.busyBars.get(type).removeAll();
+            BossBar bar = MineCICD.busyBars.get(type);
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                FoliaScheduler.runForPlayer(player, p -> p.hideBossBar(bar));
+            }
             MineCICD.busyBars.remove(type);
         }
     }

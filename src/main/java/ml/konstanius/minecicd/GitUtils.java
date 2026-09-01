@@ -1,8 +1,7 @@
 package ml.konstanius.minecicd;
 
+import net.kyori.adventure.bossbar.BossBar;
 import org.apache.commons.io.FileUtils;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.ResetCommand;
@@ -36,7 +35,7 @@ import java.nio.file.Files;
 import java.util.*;
 import java.util.logging.Level;
 
-import static ml.konstanius.minecicd.Messages.getCleanMessage;
+import static ml.konstanius.minecicd.Messages.getRichMessage;
 import static ml.konstanius.minecicd.MineCICD.busyLock;
 
 public abstract class GitUtils {
@@ -275,7 +274,7 @@ public abstract class GitUtils {
     public static boolean pull() throws GitAPIException, URISyntaxException, IOException, InvalidConfigurationException, InterruptedException {
         boolean ownsBusy = busyLock.compareAndSet(false, true);
 
-        String bar = MineCICD.addBar(getCleanMessage("bossbar-pulling", true), BarColor.BLUE, BarStyle.SOLID);
+        String bar = MineCICD.addBar(getRichMessage("bossbar-pulling", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
 
         try {
             String repo = Config.getString("git.repo");
@@ -504,9 +503,9 @@ public abstract class GitUtils {
             }
 
             if (changes) {
-                MineCICD.changeBar(bar, getCleanMessage("bossbar-pulled-changes", true), BarColor.GREEN, BarStyle.SOLID);
+                MineCICD.changeBar(bar, getRichMessage("bossbar-pulled-changes", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             } else {
-                MineCICD.changeBar(bar, getCleanMessage("bossbar-pulled-no-changes", true), BarColor.GREEN, BarStyle.SOLID);
+                MineCICD.changeBar(bar, getRichMessage("bossbar-pulled-no-changes", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             }
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             return changes;
@@ -514,7 +513,7 @@ public abstract class GitUtils {
             if (!(e instanceof IllegalStateException)) {
                 MineCICD.log("Failed to pull changes", Level.SEVERE);
                 MineCICD.logError(e);
-                MineCICD.changeBar(bar, getCleanMessage("bossbar-pull-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
+                MineCICD.changeBar(bar, getRichMessage("bossbar-pull-failed", true), BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
                 MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             } else {
                 MineCICD.removeBar(bar, 0);
@@ -546,7 +545,7 @@ public abstract class GitUtils {
 
         boolean ownsBusy = busyLock.compareAndSet(false, true);
 
-        String bar = MineCICD.addBar(getCleanMessage("bossbar-pushing", true), BarColor.BLUE, BarStyle.SOLID);
+        String bar = MineCICD.addBar(getRichMessage("bossbar-pushing", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
 
         try {
             // TODO check if all remote commits have been pulled first
@@ -556,7 +555,7 @@ public abstract class GitUtils {
 
                 boolean changes = !getLocalChanges().isEmpty();
                 if (!changes) {
-                    MineCICD.changeBar(bar, getCleanMessage("bossbar-push-no-changes", true), BarColor.GREEN, BarStyle.SOLID);
+                    MineCICD.changeBar(bar, getRichMessage("bossbar-push-no-changes", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
                     MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
                     throw new IllegalStateException("No changes to push");
                 }
@@ -565,13 +564,13 @@ public abstract class GitUtils {
                 git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call();
             }
 
-            MineCICD.changeBar(bar, getCleanMessage("bossbar-pushed", true), BarColor.GREEN, BarStyle.SOLID);
+            MineCICD.changeBar(bar, getRichMessage("bossbar-pushed", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
         } catch (Exception e) {
             if (!(e instanceof IllegalStateException)) {
                 MineCICD.log("Failed to push changes", Level.SEVERE);
                 MineCICD.logError(e);
-                MineCICD.changeBar(bar, getCleanMessage("bossbar-push-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
+                MineCICD.changeBar(bar, getRichMessage("bossbar-push-failed", true), BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
                 MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             }
             throw e;
@@ -607,7 +606,7 @@ public abstract class GitUtils {
     public static int add(File file, String author) throws GitAPIException, IOException {
         boolean ownsBusy = busyLock.compareAndSet(false, true);
 
-        String bar = MineCICD.addBar(getCleanMessage("bossbar-adding", true), BarColor.BLUE, BarStyle.SOLID);
+        String bar = MineCICD.addBar(getRichMessage("bossbar-adding", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
 
         try {
             if (!activeRepoExists()) {
@@ -631,16 +630,16 @@ public abstract class GitUtils {
             int after = getIncludedFiles().size();
             int added = after - before;
 
-            MineCICD.changeBar(bar, getCleanMessage("bossbar-added", true, new HashMap<String, String>() {{
+            MineCICD.changeBar(bar, getRichMessage("bossbar-added", true, new HashMap<String, String>() {{
                 put("amount", String.valueOf(added));
-            }}), BarColor.GREEN, BarStyle.SOLID);
+            }}), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             return added;
         } catch (Exception e) {
             if (!(e instanceof IllegalStateException)) {
                 MineCICD.log("Failed to add file(s)", Level.SEVERE);
                 MineCICD.logError(e);
-                MineCICD.changeBar(bar, getCleanMessage("bossbar-adding-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
+                MineCICD.changeBar(bar, getRichMessage("bossbar-adding-failed", true), BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
                 MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             } else {
                 MineCICD.removeBar(bar, 0);
@@ -654,7 +653,7 @@ public abstract class GitUtils {
     public static int remove(File file, String author) throws GitAPIException, IOException {
         boolean ownsBusy = busyLock.compareAndSet(false, true);
 
-        String bar = MineCICD.addBar(getCleanMessage("bossbar-removing", true), BarColor.BLUE, BarStyle.SOLID);
+        String bar = MineCICD.addBar(getRichMessage("bossbar-removing", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
 
         try {
             if (!activeRepoExists()) {
@@ -679,16 +678,16 @@ public abstract class GitUtils {
 
             int amountRemoved = amountBefore - amountAfter;
 
-            MineCICD.changeBar(bar, getCleanMessage("bossbar-removed", true, new HashMap<String, String>() {{
+            MineCICD.changeBar(bar, getRichMessage("bossbar-removed", true, new HashMap<String, String>() {{
                 put("amount", String.valueOf(amountRemoved));
-            }}), BarColor.GREEN, BarStyle.SOLID);
+            }}), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             return amountRemoved;
         } catch (Exception e) {
             if (!(e instanceof IllegalStateException)) {
                 MineCICD.log("Failed to remove file(s)", Level.SEVERE);
                 MineCICD.logError(e);
-                MineCICD.changeBar(bar, getCleanMessage("bossbar-removing-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
+                MineCICD.changeBar(bar, getRichMessage("bossbar-removing-failed", true), BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
                 MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             } else {
                 MineCICD.removeBar(bar, 0);
@@ -706,17 +705,17 @@ public abstract class GitUtils {
 
         boolean ownsBusy = busyLock.compareAndSet(false, true);
 
-        String bar = MineCICD.addBar(getCleanMessage("bossbar-resetting", true), BarColor.BLUE, BarStyle.SOLID);
+        String bar = MineCICD.addBar(getRichMessage("bossbar-resetting", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
 
         try (Git git = Git.open(new File("."))) {
             git.reset().setMode(ResetCommand.ResetType.HARD).setRef(commit).call();
-            MineCICD.changeBar(bar, getCleanMessage("bossbar-reset", true), BarColor.GREEN, BarStyle.SOLID);
+            MineCICD.changeBar(bar, getRichMessage("bossbar-reset", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
         } catch (Exception e) {
             if (!(e instanceof IllegalStateException)) {
                 MineCICD.log("Failed to reset repository", Level.SEVERE);
                 MineCICD.logError(e);
-                MineCICD.changeBar(bar, getCleanMessage("bossbar-reset-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
+                MineCICD.changeBar(bar, getRichMessage("bossbar-reset-failed", true), BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
                 MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             } else {
                 MineCICD.removeBar(bar, 0);
@@ -734,19 +733,19 @@ public abstract class GitUtils {
 
         boolean ownsBusy = busyLock.compareAndSet(false, true);
 
-        String bar = MineCICD.addBar(getCleanMessage("bossbar-reverting", true), BarColor.BLUE, BarStyle.SOLID);
+        String bar = MineCICD.addBar(getRichMessage("bossbar-reverting", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
 
         try (Git git = Git.open(new File("."))) {
             ObjectId commitId = git.getRepository().resolve(commit);
             RevCommit revCommit = git.revert().include(commitId).call();
             git.push().add(revCommit.getName()).setCredentialsProvider(getCredentials()).call();
-            MineCICD.changeBar(bar, getCleanMessage("bossbar-reverted", true), BarColor.GREEN, BarStyle.SOLID);
+            MineCICD.changeBar(bar, getRichMessage("bossbar-reverted", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
         } catch (Exception e) {
             if (!(e instanceof IllegalStateException)) {
                 MineCICD.log("Failed to revert repository", Level.SEVERE);
                 MineCICD.logError(e);
-                MineCICD.changeBar(bar, getCleanMessage("bossbar-revert-failed", true), BarColor.RED, BarStyle.SEGMENTED_12);
+                MineCICD.changeBar(bar, getRichMessage("bossbar-revert-failed", true), BossBar.Color.RED, BossBar.Overlay.NOTCHED_12);
                 MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             } else {
                 MineCICD.removeBar(bar, 0);
