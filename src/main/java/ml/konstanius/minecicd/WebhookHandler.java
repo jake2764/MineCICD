@@ -130,13 +130,13 @@ public class WebhookHandler implements HttpHandler {
                         String path = diff.getNewPath();
                         switch (type) {
                             case ADD:
-                                changesBuilder.append("&a+ ").append(path).append("\n");
+                                changesBuilder.append("<green>+ ").append(path).append("\n");
                                 break;
                             case DELETE:
-                                changesBuilder.append("&c- ").append(path).append("\n");
+                                changesBuilder.append("<red>- ").append(path).append("\n");
                                 break;
                             case MODIFY:
-                                changesBuilder.append("&b# ").append(path).append("\n");
+                                changesBuilder.append("<aqua># ").append(path).append("\n");
                                 break;
                             case COPY:
                             case RENAME:
@@ -145,7 +145,7 @@ public class WebhookHandler implements HttpHandler {
                     }
                     String changes = changesBuilder.toString();
                     if (changes.isEmpty()) {
-                        changes = "&7No changes";
+                        changes = "<gray>No changes";
                     } else {
                         changes = changes.substring(0, changes.length() - 1);
                     }
