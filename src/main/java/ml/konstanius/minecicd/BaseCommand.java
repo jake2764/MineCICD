@@ -52,14 +52,14 @@ public class BaseCommand implements CommandExecutor {
         FoliaScheduler.runAsync(() -> {
             switch (subCommand) {
                 case "add": {
-                    if (args.length != 2) {
+                    if (args.length < 2) {
                         reply(sender, getRichMessage("add-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
                     }
 
-                    String child = args[1];
+                    String child = joinPathArg(args, 1);
                     File root = new File(new File(".").getAbsolutePath());
                     String[] children = child.split("[/\\\\]");
 
@@ -114,14 +114,14 @@ public class BaseCommand implements CommandExecutor {
                     break;
                 }
                 case "remove": {
-                    if (args.length != 2) {
+                    if (args.length < 2) {
                         reply(sender, getRichMessage("remove-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
                     }
 
-                    String child = args[1];
+                    String child = joinPathArg(args, 1);
                     File root = new File(".");
                     String[] children = child.split("[/\\\\]");
 
@@ -636,14 +636,14 @@ public class BaseCommand implements CommandExecutor {
                     break;
                 }
                 case "script": {
-                    if (args.length != 2) {
+                    if (args.length < 2) {
                         reply(sender, getRichMessage("script-usage", true, new HashMap<String, String>() {{
                             put("label", label);
                         }}));
                         return;
                     }
 
-                    String script = args[1];
+                    String script = joinPathArg(args, 1);
                     if (script.endsWith(".sh")) {
                         script = script.substring(0, script.length() - 3);
                     }
@@ -745,5 +745,22 @@ public class BaseCommand implements CommandExecutor {
         } else {
             sender.sendMessage(message);
         }
+    }
+
+    /**
+     * Reconstructs a single path/name argument from {@code args[from..]}.
+     * <p>
+     * Bukkit splits command input on spaces, so a path containing spaces arrives as several separate args.
+     * Rejoin them with single spaces. If the result is wrapped in a matching pair of
+     * double quotes, strip that one layer (Bukkit does not parse quotes itself) and take the content
+     * verbatim - quoting is how a caller preserves deliberate leading/trailing spaces. Otherwise trim, so a
+     * stray double space between tokens does not leak into the path.
+     */
+    private static String joinPathArg(String[] args, int from) {
+        String joined = String.join(" ", Arrays.copyOfRange(args, from, args.length));
+        if (joined.length() >= 2 && joined.charAt(0) == '"' && joined.charAt(joined.length() - 1) == '"') {
+            return joined.substring(1, joined.length() - 1);
+        }
+        return joined.trim();
     }
 }
