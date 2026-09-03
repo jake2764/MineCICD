@@ -23,6 +23,7 @@ import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 import org.eclipse.jgit.treewalk.AbstractTreeIterator;
 import org.eclipse.jgit.treewalk.CanonicalTreeParser;
+import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.TreeWalk;
 
 import java.io.ByteArrayOutputStream;
@@ -261,6 +262,13 @@ public abstract class GitUtils {
         }
     }
 
+    /**
+     * Lists the changes going from {@code oldRevId} to {@code newRevId} (i.e. what {@code newRevId}
+     * added/removed/changed relative to {@code oldRevId}).
+     *
+     * @param oldRevId the base revision, or {@code null} to diff against git's empty tree - use this
+     *                 for a root commit, so every file it introduced is reported as an ADD.
+     */
     public static List<DiffEntry> getChangesBetween(Git git, ObjectId oldRevId, ObjectId newRevId) throws IOException {
         AbstractTreeIterator oldTreeParser = prepareTreeParser(git.getRepository(), oldRevId);
         AbstractTreeIterator newTreeParser = prepareTreeParser(git.getRepository(), newRevId);
@@ -526,6 +534,11 @@ public abstract class GitUtils {
     }
 
     private static AbstractTreeIterator prepareTreeParser(Repository repository, ObjectId objectId) throws IOException {
+        // A null revision means "git's empty tree" - used to diff a root commit (no parent).
+        if (objectId == null) {
+            return new EmptyTreeIterator();
+        }
+
         // Prepare the tree parser
         CanonicalTreeParser treeParser = new CanonicalTreeParser();
         try (org.eclipse.jgit.revwalk.RevWalk walk = new org.eclipse.jgit.revwalk.RevWalk(repository)) {

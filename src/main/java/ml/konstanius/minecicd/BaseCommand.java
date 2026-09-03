@@ -454,7 +454,9 @@ public class BaseCommand implements CommandExecutor {
                                 String author = authorIdent.getName();
                                 Date date = authorIdent.getWhen();
                                 String message = commit.getFullMessage();
-                                List<DiffEntry> diffs = GitUtils.getChangesBetween(git, commit.getParent(0), commit);
+                                // Root commit has no parent: diff against the empty tree so its files show as ADDs.
+                                RevCommit parentId = commit.getParentCount() == 0 ? null : commit.getParent(0);
+                                List<DiffEntry> diffs = GitUtils.getChangesBetween(git, parentId, commit);
 
                                 StringBuilder changesBuilder = new StringBuilder();
                                 for (DiffEntry diff : diffs) {
