@@ -454,24 +454,24 @@ public class BaseCommand implements CommandExecutor {
                                 String author = authorIdent.getName();
                                 Date date = authorIdent.getWhen();
                                 String message = commit.getFullMessage();
-                                List<DiffEntry> diffs = GitUtils.getChangesBetween(git, commit, commit.getParent(0));
+                                List<DiffEntry> diffs = GitUtils.getChangesBetween(git, commit.getParent(0), commit);
 
                                 StringBuilder changesBuilder = new StringBuilder();
                                 for (DiffEntry diff : diffs) {
                                     DiffEntry.ChangeType type = diff.getChangeType();
-                                    String path = diff.getNewPath();
                                     switch (type) {
                                         case ADD:
-                                            changesBuilder.append("<green>+ ").append(path).append("\n");
+                                            changesBuilder.append("<green>+ ").append(diff.getNewPath()).append("\n");
                                             break;
                                         case DELETE:
-                                            changesBuilder.append("<red>- ").append(path).append("\n");
+                                            changesBuilder.append("<red>- ").append(diff.getOldPath()).append("\n");
                                             break;
                                         case MODIFY:
-                                            changesBuilder.append("<aqua># ").append(path).append("\n");
+                                            changesBuilder.append("<aqua># ").append(diff.getNewPath()).append("\n");
                                             break;
                                         case COPY:
                                         case RENAME:
+                                            changesBuilder.append("<aqua># ").append(diff.getOldPath()).append(" <gray>→ <aqua>").append(diff.getNewPath()).append("\n");
                                             break;
                                     }
                                 }
