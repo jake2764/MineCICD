@@ -14,7 +14,7 @@
 <h2 style="color:red">Updating from MineCICD 1.* to 2.0 will reset the config! See Migration steps below</h2>
 
 # MineCICD 2.3
-#### Paper 26.2+ (Java 25+) — Spigot no longer supported
+#### Paper 26.1.2+ (Java 25+) — Spigot no longer supported
 ## Continuous Integration, Continuous Delivery - Now for Minecraft Servers
 
 ### What is MineCICD?
@@ -119,9 +119,12 @@ This feature is disabled by default, to enable it, do the following:
 This will unload and load plugins if their jarfiles change, are removed. or new ones are added
 
 ## Folia-family support
-MineCICD supports Folia-family servers, including CanvasMC. Requirements:
-- Paper API 26.2 or newer, running on Java 25+ (see the version banner above) — Spigot is no longer supported.
+MineCICD supports Folia-family servers, including Folia itself and CanvasMC. Requirements:
+- Paper API 26.1.2 or newer, running on Java 25+ (see the version banner above) — Spigot is no longer supported.
 - `folia-supported: true` is set in `plugin.yml`.
+
+Folia's own current release line is 26.1.2, so this minimum makes the plugin usable on real Folia, not
+only on CanvasMC (which ships ahead of Folia's release cadence).
 
 ### Messages authoring format
 `messages.yml` is authored using [MiniMessage](https://docs.advntr.dev/minimessage/format.html) tags (e.g.
