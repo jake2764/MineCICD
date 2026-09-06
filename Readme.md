@@ -1,163 +1,385 @@
-<hr style="border: 1px solid green;">
-<h2 style="color:green">MineCICD 2.0 has been released!</h2>
-<h3 style="color:green">Version 2.0 is a complete rewrite of the plugin, focussed on:</h3>
-<li style="color:green">Improving performance of all operations</li>
-<li style="color:green">Expanding compatibility to MS Windows and across versions</li>
-<li style="color:green">Fixing bugs and making operations more reliable</li>
-<li style="color:green">Adding new, suggested features</li>
-<h3 style="color:green">Version 2.0 Changelog:</h3>
-<li style="color:green">Git repository root is now the same as the server root</li>
-<li style="color:green">Compatibility for Microsoft Windows added (no more file path issues)</li>
-<li style="color:green">Removed whitelisting / blacklisting in the config, now done with .gitignore file</li>
-<li style="color:green">Fixed most issues listed on GitHub</li>
-<hr style="border: 1px solid green;">
-<h2 style="color:red">Updating from MineCICD 1.* to 2.0 will reset the config! See Migration steps below</h2>
+# MineCICD
 
-# MineCICD 2.3
-#### Paper 26.1.2+ (Java 25+) — Spigot no longer supported
-## Continuous Integration, Continuous Delivery - Now for Minecraft Servers
+**Version control and CI/CD for Minecraft servers and networks.** Track your
+server's configuration in Git, review and roll back changes, and have commits
+applied to the running server automatically.
 
-### What is MineCICD?
-MineCICD is a tool used for Minecraft Server and Network development, which can massively speed up all
-setup- and configuration processes. It tracks all changes with Version Control System Integration, allows for
-fast and safe reverts, rollbacks, insight into changes / bug tracking and much more.
+> This is a fork of [**Konstanius/MineCICD**](https://github.com/Konstanius/MineCICD)
+> by Konstantin Dubnack. It ports the plugin to modern Paper and the Folia-family
+> threading model and adds the `auto-commit` workflow. See [CHANGELOG.md](CHANGELOG.md)
+> and [Credits](#credits).
 
-Developers can use their personal IDE to edit files on their own Machine, push changes to the Repository, which
-automatically applies the changes on the server and performs arbitrarily defined actions / commands / scripts,
-with support for server shell commands.
+---
 
-Networks may make use of MineCICD to manage multiple servers, plugins, and configurations across all servers
-simultaneously, with the ability to track changes and apply them to all servers at once!
+## What it is, and who it's for
 
-## Installation & Setup
-1. Download the plugin from the latest release on GitHub (https://github.com/Konstanius/MineCICD/releases)
-2. Add the plugin into your plugins folder
-3. Restart the Minecraft server
-4. Create a Git repository (For example on GitHub at https://github.com/new or similar)
-5. Link the repository and your access credentials in the config
-    - For GitHub, you must use a Personal Access Token
-      - Get the token from https://github.com/settings/tokens
-      - It must have full repo permissions
-      - Set it in the config.yml under both `git.user` and `git.pass`
-    - Other Git providers may require different credentials
-      - Set them in the config.yml under `git.user` and `git.pass` accordingly
-6. Reload the config with `/minecicd reload`
-7. Load the repository with `/minecicd pull`
+MineCICD makes your Git repository the source of truth for a Minecraft server's
+setup — plugin configs, `server.properties`, permissions files, scripts, whatever
+you choose to track. The Git repository root *is* the server root.
 
-### Now you are all set! - Time to start syncing
-- Add files to Git Tracking with `/minecicd add <file>`
-- Load changes made to the repository with `/minecicd pull`
-- (Optionally) push changes from your server to the repository with `/minecicd push <commit message>`
+- **Server owners / admins** get versioned config: every change is a commit, so you
+  can see what changed, when, and by whom, and revert or roll back to any point in
+  time.
+- **Plugin developers** can edit files in their own IDE on their own machine, push,
+  and have the server pull and apply the change — optionally running commands,
+  reloads, restarts, or scripts defined in the commit message.
+- **Networks** can point many servers at one repository (or a branch per server
+  role) and keep plugins and configuration in sync across all of them at once.
 
-### Which files should be tracked?
-- All files that are part of the server setup and configuration should be tracked
-- This includes plugins, server configurations, scripts, and other files that are part of the server setup
-- **You should NOT track player data, world data, or other files that are generated and updated dynamically**
-   - **Tracking world or player data will inevitably lead to conflicts and issues**
+**Do not track** world data, player data, or anything the server rewrites at
+runtime — that will cause constant conflicts. Track setup and configuration only.
 
-### Instant commit propagation setup
-1. Create a webhook for your repository (Repo settings -> Webhooks -> Add webhook)
-    - Payload URL: `http://<your server ip>:8080/minecicd` (Port / Path configurable in `config.yml`)
-    - Content type: `application/json`
-    - Set it to trigger only for `The push event`
-2. You're all set! Now you can also use commit actions
+---
 
-### Commit Actions
-Commit Actions are actions that are performed when a commit is pushed to the repository.<br>
-They can range from restarting / reloading the server or individual plugins to executing game commands or
-defined scripts containing game commands or shell commands.<br>
-You can define commit actions as follows:
-```yaml
-# Execution order is top to bottom for commands, scripts and restart / reload
-# Only one of restart / global-reload / reload (plugin(s)) is performed.
-<any other commit message>
-CICD restart (Will only stop the server, starting relies on your restart script / server host)
-CICD global-reload (Reload the entire server using the reload command)
-CICD reload <plugin-name> (Multiple plugins via separate lines can be specified (Requires PlugManX))
-CICD run <command> (Multiple commands via separate lines can be specified)
-CICD script <script-name> (Multiple scripts via separate lines can be specified)
-<...>
+## Requirements
+
+| | |
+|---|---|
+| **Java** | 25 or newer |
+| **Server** | Paper **26.1.2+**, or a Folia-family server (Folia 26.1.2+, CanvasMC). Spigot is **not** supported. |
+| **Git** | A remote repository and credentials. For GitHub, a [Personal Access Token](https://github.com/settings/tokens) with full `repo` scope, used as both username and password. |
+| **Optional** | [PlugManX](https://www.spigotmc.org/resources/plugmanx.88135/), only if you enable experimental jar tracking. |
+
+---
+
+## Installation
+
+1. Download the latest release jar and drop it in `plugins/`.
+2. Start (or restart) the server once so MineCICD generates its files.
+3. Fill in `plugins/MineCICD/config.yml` — at minimum `git.repo`, `git.user`,
+   `git.pass`, and `git.branch` (see [Configuration reference](#configuration-reference)).
+4. `/minecicd reload`
+5. `/minecicd pull` — this initialises the local repository against your remote.
+
+---
+
+## Getting started
+
+### 1. Create the repository
+
+Create an empty Git repository with your provider (e.g.
+<https://github.com/new>). For GitHub, generate a Personal Access Token with full
+`repo` permissions and set **both** `git.user` and `git.pass` to that token in
+`config.yml`. Other providers may accept a real username/password pair.
+
+Pick a branch in `git.branch` (default `master`). Use different branches for
+production / staging / test servers — branch selection drives pushing, pulling, and
+webhook handling.
+
+### 2. First pull
+
+```
+/minecicd reload
+/minecicd pull
 ```
 
-### Secrets
-Secrets are a way of storing sensitive information, such as passwords or API keys, in a dedicated, untracked file.<br>
-They are defined in the `/secrets.yml` directory, following the following format:
-```yaml
-# secrets.yml
-# For each file, create an index here
-# (It is not used for anything, only to uniquely identify each secrets config block)
-1:
-   # Each block needs to have its file path specified
-   file: "plugins/example-plugin-1/config.yml"
-   # Add secrets for each block
-   # the key (before the ":" will be the value that replaces the secret)
-   # the value (after the ":") will be the actual secret
-   database_password: "password"
-   database_username: "username"
-2:
-   file: "plugins/example-plugin-2/config.yml"
-   license_key: "license_key"
+On the first run against an empty or fresh remote, MineCICD initialises the
+repository in your server root, writes a `.gitignore` (everything is ignored by
+default — you opt files in), makes an initial commit, and pushes it.
+
+### 3. Add files to tracking
+
 ```
-After modifying this file, make sure to reload the plugin with `/minecicd reload` to apply the changes.<br>
-These secrets will never be visible in the repository, but will be only be contained in the local server files.<br>
-Since Windows does not come with the `sed` command, MineCICD ships with a custom implementation for Windows: `plugins/MineCICD/tools/windows-replace.exe`.<br>
-If your Linux installation does not have `sed`, MineCICD will use another custom implementation: `plugins/MineCICD/tools/linux-replace.exe`.<br>
+/minecicd add plugins/MyPlugin/config.yml
+/minecicd add "plugins/Some Plugin/"          # trailing slash = directory; quote paths with spaces
+```
 
-### Scripts
-Scripts are a way of storing procedures of Minecraft commands and system shell commands.<br>
-They are defined in the `plugins/MineCICD/scripts` directory as `<script_name>.sh` files.<br>
-For a detailed description about the syntax, see the `plugins/MineCICD/scripts/example_script.sh` file.
+`add` un-ignores the path in `.gitignore` and — by default — commits and pushes it
+immediately. To stage many files as **one** commit instead, set
+`auto-commit: false` first (see [Reviewing changes before pushing](#reviewing-changes-before-pushing-auto-commit)).
 
-### Version Tracking for jar files
-Tracking plugin jarfiles with Git is currently only experimentally supported and can cause issues.<br>
-This is due to issues with File Locks and the way Java handles jar files, but is being worked on.<br>
-This feature is disabled by default, to enable it, do the following:
-- Remove the `*.jar` line from the `.gitignore` file in the server root
-- Install PlugManX on your server (https://www.spigotmc.org/resources/plugmanx.88135/)
-- Enable the `experimental-jar-loading` option in the config.yml and reload MineCICD (`/minecicd reload`)
+**What to track:** plugin folders, server configuration files, permission files,
+scripts — anything that defines how the server is set up.
+**What never to track:** `world*/`, player data, logs, caches, databases. Tracking
+dynamic data guarantees merge conflicts.
 
-This will unload and load plugins if their jarfiles change, are removed. or new ones are added
+### 4. The day-to-day loop
 
-## Folia-family support
-MineCICD supports Folia-family servers, including Folia itself and CanvasMC. Requirements:
-- Paper API 26.1.2 or newer, running on Java 25+ (see the version banner above) — Spigot is no longer supported.
-- `folia-supported: true` is set in `plugin.yml`.
+```
+/minecicd pull                      # apply changes from the remote
+/minecicd push <commit message>     # send local changes to the remote
+/minecicd status                    # branch, webhook, and pending-change summary
+/minecicd log <page>                # browse history
+/minecicd diff local | remote       # list local (uncommitted) or incoming (unpulled) changes
+```
 
-Folia's own current release line is 26.1.2, so this minimum makes the plugin usable on real Folia, not
-only on CanvasMC (which ships ahead of Folia's release cadence).
+### 5. Instant sync (webhooks)
 
-### Messages authoring format
-`messages.yml` is authored using [MiniMessage](https://docs.advntr.dev/minimessage/format.html) tags (e.g.
-`<gray>`, `<green>`) rather than legacy `&`-codes. If you have an existing customized `messages.yml` using
-`&`-codes, it will keep working unchanged via an automatic legacy-format fallback — you do not need to migrate
-it, though the bundled defaults and any new file you author should use MiniMessage tags.
+Have the remote notify the server on every push so you don't need to run
+`/minecicd pull` by hand:
+
+1. Repo settings → Webhooks → Add webhook.
+   - Payload URL: `http://<your server ip>:8080/minecicd`
+     (port and path are configurable under `webhooks` in `config.yml`).
+   - Content type: `application/json`.
+   - Trigger: **push events** only.
+2. Done. Commits now apply automatically, and you can use commit actions.
+
+#### Commit actions
+
+Lines in a commit message can instruct the server what to do after the commit is
+applied. Order is top to bottom for commands and scripts; only one of
+restart / global-reload / plugin-reload runs.
+
+```
+<your normal commit message>
+CICD restart                       # stops the server (start relies on your host's restart script)
+CICD global-reload                 # reload the whole server
+CICD reload <plugin-name>          # reload one plugin (repeatable; requires PlugManX)
+CICD run <command>                 # run a console command (repeatable)
+CICD script <script-name>          # run a script from plugins/MineCICD/scripts (repeatable)
+```
+
+Each capability can be disabled in `config.yml` under `webhooks`; disabling the
+risky ones is recommended on production servers.
+
+---
 
 ## Commands
-- `minecicd pull` - Pulls the latest changes from the remote or sets up the local repository if run for the first time.
-- `minecicd push <commit message>` - Pushes the latest changes to the remote.
-- `minecicd add <file / 'directory/'>` - Adds a file or directory to the repository.
-- `minecicd remove <file / 'directory/'>` - Removes a file or directory from the repository.
-- `minecicd reset <commit hash / link>` - Hard resets the current branch to the specified commit. (Commits will not be reverted)
-- `minecicd rollback <dd.MM.yyyy HH:mm:ss>` - Hard resets the current branch to the latest commit before the specified date. (Commits will not be reverted)
-- `minecicd revert <commit hash / link>` - Attempts to revert a specific commits changes.
-- `minecicd script <script name>` - Runs a script from the scripts folder.
-- `minecicd log <page / commit hash / link>` - Shows the commits made on the current branch.
-- `minecicd status` - Shows the current status of the plugin, repository, Webhook listener, and changes.
-- `minecicd resolve <merge-abort / repo-reset / reset-local-changes>` - Resolves conflicts by either aborting the merge, resetting the repository, or removing local changes.
-- `minecicd diff <local / remote>` - Shows uncommited changes (local) or unpulled changes on the remote branch (remote).
-- `minecicd reload` - Reloads the plugin configuration and webhook webserver.
-- `minecicd help` - Shows this help message.
+
+All are subcommands of `/minecicd` (aliases: `/mcicd`, `/cicd`, `/git`, `/minegit`).
+
+| Command | Description |
+|---|---|
+| `/minecicd pull [force]` | Pull the latest changes from the remote, or set up the local repository on first run. `force` overwrites local changes. |
+| `/minecicd push <commit message>` | Commit all pending local changes and push them. |
+| `/minecicd add <file / 'directory/'>` | Start tracking a file or directory. Trailing slash = directory. |
+| `/minecicd remove <file / 'directory/'>` | Stop tracking a file or directory. |
+| `/minecicd diff <local / remote>` | List local uncommitted changes, or changes on the remote branch not yet pulled. |
+| `/minecicd log <page / commit hash / link>` | Browse commit history, or show one commit's details and changed files. |
+| `/minecicd status` | Show branch, remote, webhook listener status and address, and local/remote pending-change counts. |
+| `/minecicd reset <commit hash / link>` | Hard-reset the branch to a commit. Does not create a revert commit. |
+| `/minecicd revert <commit hash / link>` | Create a commit that undoes a specific commit's changes. |
+| `/minecicd rollback <dd.MM.yyyy HH:mm:ss>` | Hard-reset the branch to the last commit before the given time. |
+| `/minecicd script <script name>` | Run a script from `plugins/MineCICD/scripts`. |
+| `/minecicd resolve <merge-abort / repo-reset / reset-local-changes>` | Recover from a bad state: abort an in-progress merge, wipe and re-clone the repo, or discard local changes. |
+| `/minecicd reload` | Reload `config.yml`, `messages.yml`, the secrets filter config, and the webhook listener. |
+| `/minecicd help` | Command list. |
+
+---
 
 ## Permissions
-- `minecicd.<subcommand>` - Allows the user to use the subcommand
-- `minecicd.notify` - Allows the user to receive notifications from actions performed by MineCICD
 
-## Migrating from MineCICD 1.* to 2.0
-1. Push any changes made on your server to the repository!
-2. Install the new version of MineCICD
-3. Copy the existing token from the old config and save them somewhere
-4. The entire plugin directory of MineCICD will reset (No server files are affected)
-5. Set up the new config with the token, repository url, branch name and other settings
-6. Run `/minecicd pull` to clone the repository
-  - MineCICD should automatically detect which files were added to the repository
-  - If not, manually add them with `/minecicd add <file / 'directory/'>`
+| Node | Grants |
+|---|---|
+| `minecicd.<subcommand>` | Use that subcommand, e.g. `minecicd.pull`, `minecicd.push`, `minecicd.add`, `minecicd.diff`. |
+| `minecicd.notify` | Receive the boss bar and chat notifications MineCICD emits when actions run (also used to decide who a webhook notifies). |
+
+No `permissions:` block is registered, so every node defaults to operators only
+until you grant it explicitly through your permissions plugin.
+
+---
+
+## Configuration reference
+
+`plugins/MineCICD/config.yml`:
+
+```yaml
+git:
+  user: ""            # username or token
+  pass: ""            # password or token (for a token, set user and pass to the same value)
+  repo: ""            # repository URL
+  branch: "master"    # branch this server tracks; drives push, pull, and webhooks
+
+# Experimental: unload/reload plugin jars when their files change.
+# Requires PlugManX. Will break library/core plugins. Also remove "*.jar" from
+# the server-root .gitignore to actually track jars.
+experimental-jar-loading: true
+
+# true  (default): /minecicd add and /minecicd remove edit .gitignore, then commit
+#                  and push in one step (historical behaviour).
+# false          : those commands only stage the change (edit .gitignore + update
+#                  the Git index) and stop. Nothing is committed or pushed until
+#                  you run /minecicd push. Lets you import a whole server as one
+#                  clean commit and inspect exactly what will be pushed first.
+auto-commit: true
+
+bossbar:
+  enabled: true       # show a boss bar for in-progress actions
+  duration: 100       # how long the result stays visible, in ticks (20 = 1s)
+
+webhooks:
+  port: 8080          # listener port; 0 disables the webhook listener
+  path: "minecicd"    # listener path -> http://<ip>:<port>/<path>
+
+  # What a webhook commit is allowed to trigger. Tighten these on production.
+  allow-commands: true
+  allow-scripts: true
+  allow-individual-reload: true
+  allow-global-reload: false
+  allow-restart: true
+
+version: 20202         # config schema version - do not edit
+```
+
+An existing `config.yml` from an older build that lacks `auto-commit` keeps the
+default (`true`); the value is written into the file on the next start.
+
+### File filtering
+
+Filtering is done entirely through the `.gitignore` in your server root, not the
+config. MineCICD's default `.gitignore` ignores everything and opts specific paths
+back in as you `add` them. Edit it directly for bulk rules — see
+<https://git-scm.com/docs/gitignore>.
+
+---
+
+## Secrets
+
+Secrets keep sensitive values (passwords, API keys, licence keys) **out of the
+repository** while leaving the real values in place on the server. They work
+through Git clean/smudge filters: the value stored in Git is a placeholder, and the
+real value is substituted back into the file on disk.
+
+### 1. Declare them in `secrets.yml`
+
+`secrets.yml` lives in the server root and is itself never tracked.
+
+```yaml
+# One numbered block per file. The number is just a unique label.
+1:
+  file: "plugins/example-plugin-1/config.yml"
+  # key  = the placeholder that appears in the repo, written as {{key}} in the file
+  # value = the real secret, present only on disk
+  database_password: "password"
+  database_username: "username"
+2:
+  file: "plugins/example-plugin-2/config.yml"
+  license_key: "license_key"
+```
+
+Secrets and identifiers cannot contain a single quote (`'`).
+
+### 2. Reload **before** staging
+
+```
+/minecicd reload
+```
+
+`reload` regenerates the filter configuration (`.gitattributes` and
+`.git/config`). Do this **before** you `add` or stage any file the secret applies
+to — otherwise the file is staged with its real value.
+
+### 3. Verify before you push
+
+The scrubbing happens when a file is **staged** (`git add`), not when it is
+committed. The scrubbed content lives only in the Git index; check it there before
+pushing:
+
+```
+git show :plugins/example-plugin-1/config.yml     # shows the STAGED blob
+```
+
+This should show `{{database_password}}`, not the real password. Also useful:
+
+```
+git diff --cached -- plugins/example-plugin-1/config.yml
+git check-attr filter -- plugins/example-plugin-1/config.yml   # expect: filter: <path>
+```
+
+> **The working-tree file still contains the real secret.** That is correct — the
+> smudge filter restores it so the plugin keeps working. Never judge scrubbing by
+> opening the file on disk; only the staged/committed blob is scrubbed. If your
+> host gives you no shell, use `auto-commit: false` and the workflow below so you
+> can stage and inspect before anything is pushed.
+
+### 4. Re-stage after changing `secrets.yml`
+
+`/minecicd reload` updates the filter config but does **not** re-run the filter over
+files already in the Git index. After editing `secrets.yml`:
+
+```
+git add --renormalize .        # or re-run /minecicd add <path> for the affected files
+```
+
+Skipping this leaves the stale, unscrubbed blob staged — **this is the most common
+way a secret leaks.**
+
+### `sed` dependency
+
+The filter uses `sed`. Windows has none, and some minimal Linux images don't
+either, so MineCICD ships fallbacks and uses them automatically:
+`plugins/MineCICD/tools/windows-replace.exe` and
+`plugins/MineCICD/tools/linux-replace.exe`.
+
+---
+
+## Reviewing changes before pushing (`auto-commit`)
+
+By default `/minecicd add` and `/minecicd remove` commit and push in one step. Set
+`auto-commit: false` to make them **stage only**, so you can bundle a large import
+into a single commit and verify secret scrubbing first.
+
+Recommended bulk-import workflow:
+
+1. Declare every secret-bearing file in `secrets.yml`, then `/minecicd reload`
+   **before** adding anything.
+2. Set `auto-commit: false`, then `/minecicd reload`.
+3. `/minecicd add <path>` for each file or directory. Each command stages (and
+   scrubs) but does not commit or push.
+4. `/minecicd diff local` — lists every path that will be committed.
+5. For each secret-bearing file, confirm the staged blob is scrubbed:
+   `git show :<path>` shows `{{placeholder}}`, not the real value.
+6. If something is wrong: fix `secrets.yml`, `/minecicd reload`, then re-stage with
+   `git add --renormalize .` (or re-run `/minecicd add <path>`).
+7. `/minecicd push <commit message>` — one commit, one push.
+
+---
+
+## Scripts
+
+Scripts are ordered sequences of Minecraft commands and shell commands, stored as
+`plugins/MineCICD/scripts/<name>.sh`. Run them with `/minecicd script <name>` or a
+`CICD script <name>` line in a commit message. See the generated
+`example_script.sh` for the syntax.
+
+---
+
+## Experimental: tracking plugin jars
+
+Disabled by default and prone to file-lock issues. To try it:
+
+1. Remove the `*.jar` line from the server-root `.gitignore`.
+2. Install [PlugManX](https://www.spigotmc.org/resources/plugmanx.88135/).
+3. Set `experimental-jar-loading: true` and `/minecicd reload`.
+
+MineCICD will then unload/load plugins whose jars are added, changed, or removed by
+a pull. Expect problems with library and core plugins.
+
+---
+
+## `messages.yml` authoring format
+
+`messages.yml` is authored in [MiniMessage](https://docs.advntr.dev/minimessage/format.html)
+tags (`<gray>`, `<green>`, …). `{placeholder}` tokens are substituted before
+parsing — leave them as written. An existing `messages.yml` that still uses legacy
+`&` colour codes keeps working unchanged through an automatic fallback; you do not
+need to migrate it.
+
+---
+
+## Folia-family support
+
+MineCICD sets `folia-supported: true` and runs on Folia itself and Folia-family
+servers such as CanvasMC, as well as standard Paper. It requires Paper API 26.1.2+
+on Java 25+. Folia's own current release line is 26.1.2, so this minimum makes the
+plugin usable on real Folia, not only on forks that ship ahead of Folia's cadence.
+
+---
+
+## Upgrading
+
+- **From this fork's earlier internal builds:** just replace the jar. The config
+  migrates itself (schema `20202` adds `auto-commit`).
+- **From upstream MineCICD 1.x:** upstream's 1.x → 2.0 upgrade reset the plugin
+  config (no server files affected). Push your server's changes first, save your
+  token, install, re-enter `git.*` settings, and `/minecicd pull`.
+
+---
+
+## Credits
+
+MineCICD was created by **Konstantin Dubnack (Konstanius)** —
+<https://github.com/Konstanius/MineCICD>. All original design and the entire 1.x /
+2.x implementation are his. This fork keeps his authorship and licence; see
+[LICENSE](LICENSE) and [CHANGELOG.md](CHANGELOG.md).

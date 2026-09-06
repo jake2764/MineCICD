@@ -1,0 +1,110 @@
+# Changelog
+
+This fork's history. Upstream (`Konstanius/MineCICD`) history up to and including
+2.x is not repeated here.
+
+Versioning note: **3.0 was never released as a separate artifact.** It is recorded
+below as its own section because it is a large, self-contained body of work (the
+Paper 26.1.2 / Java 25 / Folia-family port), and keeping it separate from 3.1 keeps
+the history honest. The first build shipped from this fork is **3.1**, which
+contains everything in both sections.
+
+---
+
+## 3.1 — 2026-09-06
+
+First released build of this fork. Includes all of 3.0.
+
+### Added
+- **`auto-commit` config option** (default `true`; existing behaviour unchanged).
+  When set to `false`, `/minecicd add` and `/minecicd remove` only *stage* their
+  change — they edit `.gitignore` and update the Git index, then stop. Nothing is
+  committed or pushed until you run `/minecicd push` yourself. This lets you import
+  an existing server as a single clean commit instead of hundreds, and inspect
+  exactly what will be pushed (including verifying secret scrubbing) beforehand.
+- New messages for the staged path: `add-staged-success`, `remove-staged-success`,
+  `bossbar-added-staged`, `bossbar-removed-staged`. Missing keys in an existing
+  `messages.yml` fall back to the bundled default (logged at `WARNING`), as usual.
+- Readme: a "Reviewing changes before pushing" workflow, and an explicit warning
+  that `/minecicd reload` rewrites the secret filter config but does **not**
+  re-stage already-indexed files — you must `git add --renormalize .` (or re-run
+  `/minecicd add <path>`) after changing `secrets.yml` or a stale, unscrubbed blob
+  is what gets pushed.
+
+### Changed
+- With `auto-commit: false`, the "added / removed" count in the command result and
+  boss bar is read from the index (`status.getAdded()` / `getRemoved()`) instead of
+  a HEAD-tree comparison. Nothing is committed in that mode, so the old comparison
+  always reported `0`.
+- Config schema `20201` → `20202`. Migration writes `auto-commit: true` into an
+  existing `config.yml` that lacks it (an explicit value you set is left alone). A
+  config without the key never throws — it resolves to the bundled default.
+
+### Fixed
+- `GitUtils.getIncludedFiles()` no longer throws `NullPointerException` on a
+  repository with an unborn `HEAD` (no commits yet); it returns an empty list.
+
+---
+
+## 3.0 — not released separately
+
+The port of MineCICD off the legacy Spigot 1.13 / Java 8 / BungeeCord-chat stack
+onto modern Paper and the Folia-family regionized threading model. Every item here
+also ships in 3.1.
+
+### Platform
+- **Requires Java 25** (was Java 8) and **Paper API 26.1.2+** (was
+  `paper-api:1.13`). **Spigot is no longer supported** — the plugin now uses
+  Paper-only scheduler APIs.
+- **`folia-supported: true`.** Runs on Folia itself and Folia-family servers
+  (e.g. CanvasMC), not only on standard Paper.
+- `api-version` raised to `26.1`.
+
+### Folia / regionized threading
+- All work is dispatched through a new `FoliaScheduler` helper wrapping the
+  regionized scheduler APIs (`GlobalRegionScheduler`, `RegionScheduler`,
+  `AsyncScheduler`, `Entity#getScheduler()`). `Bukkit.getScheduler()` is unusable
+  under Folia and has been removed from the code path.
+- Command bodies run on the async scheduler; replies to a player hop back onto that
+  player's entity scheduler; console output is dispatched on the global scheduler.
+- Boss bars migrated to Adventure `BossBar` and shown/hidden per-viewer through the
+  regionized schedulers.
+- `Bukkit.shutdown()` / server reload routed through the global region scheduler.
+- Webhook handling wrapped in an async entry point with an atomic busy-lock spin
+  and per-player notify dispatch.
+- `Script` execution collapsed onto the scheduler with atomic result flags.
+- `busyLock` changed from a plain `boolean` to `AtomicBoolean`.
+
+### Messaging
+- Chat messaging migrated from `net.md_5.bungee.api.chat.BaseComponent` to Adventure
+  `Component`s authored in [MiniMessage](https://docs.advntr.dev/minimessage/format.html).
+- `messages.yml` rewritten from `&`-codes to MiniMessage tags. **Existing customised
+  `&`-coded `messages.yml` files keep working** via automatic legacy-format
+  detection and a `LegacyComponentSerializer` fallback.
+- Legacy-vs-MiniMessage detection hardened against content injection: values
+  substituted into `{message}` / `{error}` are escaped so diff/commit/exception text
+  cannot open MiniMessage tags or flip which serializer runs.
+
+### Fixes rolled in during the port
+- `/minecicd log` and the webhook "Changes" block: corrected a reversed diff
+  direction and `/dev/null` path handling.
+- `/minecicd log` on a repository's root commit no longer errors — it diffs against
+  the empty tree and lists the files the root commit introduced.
+- `/minecicd add`, `/minecicd remove`, and `/minecicd script` accept paths and
+  script names containing spaces (quote the argument to preserve leading/trailing
+  spaces).
+- `/minecicd reset` and `/minecicd revert` tab-complete commit hashes; commit-hash
+  tab-completion lookups are bounded to 50 commits.
+- `.gitignore` is now packaged into both the plain and shaded jars
+  (`maven-jar-plugin` `addDefaultExcludes` was silently dropping it, causing an
+  `onEnable()` NPE).
+- `javax.annotation.Nullable` → `org.jspecify.annotations.Nullable`
+  (`paper-api:26.1` ships jSpecify, not jsr305).
+
+---
+
+## Credit
+
+MineCICD was created by **Konstantin Dubnack (Konstanius)** —
+<https://github.com/Konstanius/MineCICD>. This is a fork; all 1.x/2.x design and
+implementation is his.

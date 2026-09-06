@@ -17,6 +17,14 @@ git:
 # Requires you to remove "*.jar" from the .gitignore file in your server root
 experimental-jar-loading: true
 
+# When true (default), "/minecicd add" and "/minecicd remove" edit the .gitignore, then immediately
+# commit and push the change in one step - the historical behaviour.
+# When false, those commands only stage the change (edit .gitignore and update the Git index) and stop.
+# Nothing is committed or pushed until you run "/minecicd push" yourself, so you can bulk-add an entire
+# server as a single clean commit and inspect what will be committed first - see "/minecicd diff local"
+# and, for secret scrubbing, "git show :<path>".
+auto-commit: true
+
 bossbar:
   # Whether to enable the boss bar
   enabled: true
@@ -52,4 +60,4 @@ webhooks:
 # DO NOT CHANGE THIS
 # Format: 1.2.3    ->  10203
 # Format: 11.22.33 -> 112233
-version: 20201
+version: 20202

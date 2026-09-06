@@ -597,8 +597,13 @@ public abstract class GitUtils {
         List<String> paths = new ArrayList<>();
         try (Git git = Git.open(new File("."))) {
             git.add().addFilepattern(".").call();
+            ObjectId headId = git.getRepository().resolve("HEAD");
+            if (headId == null) {
+                // No commits yet - nothing is tracked via a commit tree.
+                return paths;
+            }
             RevWalk walk = new RevWalk(git.getRepository());
-            RevCommit commit = walk.parseCommit(git.getRepository().resolve("HEAD"));
+            RevCommit commit = walk.parseCommit(headId);
             RevTree tree = commit.getTree();
 
             TreeWalk treeWalk = new TreeWalk(git.getRepository());
@@ -629,23 +634,34 @@ public abstract class GitUtils {
 
             File root = new File(".");
 
+            boolean autoCommit = Config.getBoolean("auto-commit");
+
             int before = getIncludedFiles().size();
 
             String relativePath = root.toPath().toAbsolutePath().relativize(file.toPath().toAbsolutePath()).toString();
             relativePath = relativePath.replace("\\", "/");
             allowInGitIgnore(relativePath, file.isDirectory());
 
+            int added;
             try (Git git = Git.open(new File("."))) {
                 git.add().addFilepattern(".").call();
-                RevCommit commit = git.commit().setAuthor(author, author).setAll(true).setMessage("MineCICD added \"" + relativePath + "\"").call();
-                git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call();
+
+                if (autoCommit) {
+                    RevCommit commit = git.commit().setAuthor(author, author).setAll(true).setMessage("MineCICD added \"" + relativePath + "\"").call();
+                    git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call();
+                    added = getIncludedFiles().size() - before;
+                } else {
+                    // auto-commit disabled: nothing is committed, so HEAD has not moved and an
+                    // included-files (commit tree) diff would always report 0. Count what is now staged
+                    // for addition instead - that is what "/minecicd push" will commit.
+                    added = git.status().call().getAdded().size();
+                }
             }
 
-            int after = getIncludedFiles().size();
-            int added = after - before;
-
-            MineCICD.changeBar(bar, getRichMessage("bossbar-added", true, new HashMap<String, String>() {{
-                put("amount", String.valueOf(added));
+            String barKey = autoCommit ? "bossbar-added" : "bossbar-added-staged";
+            int finalAdded = added;
+            MineCICD.changeBar(bar, getRichMessage(barKey, true, new HashMap<String, String>() {{
+                put("amount", String.valueOf(finalAdded));
             }}), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             return added;
@@ -676,24 +692,33 @@ public abstract class GitUtils {
 
             File root = new File(".");
 
+            boolean autoCommit = Config.getBoolean("auto-commit");
+
             int amountBefore = getIncludedFiles().size();
 
             String relativePath = root.toPath().toAbsolutePath().relativize(file.toPath().toAbsolutePath()).toString();
             relativePath = relativePath.replace("\\", "/");
 
-            int amountAfter;
+            int amountRemoved;
             try (Git git = Git.open(new File("."))) {
                 git.rm().setCached(true).addFilepattern(relativePath).call();
                 removeFromGitIgnore(relativePath, file.isDirectory());
-                RevCommit commit = git.commit().setAuthor(author, author).setAll(true).setMessage("MineCICD removed \"" + relativePath + "\"").call();
-                git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call();
-                amountAfter = getIncludedFiles().size();
+
+                if (autoCommit) {
+                    RevCommit commit = git.commit().setAuthor(author, author).setAll(true).setMessage("MineCICD removed \"" + relativePath + "\"").call();
+                    git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call();
+                    amountRemoved = amountBefore - getIncludedFiles().size();
+                } else {
+                    // auto-commit disabled: nothing is committed, so compare against what "git rm --cached"
+                    // just staged for removal - that is what "/minecicd push" will commit.
+                    amountRemoved = git.status().call().getRemoved().size();
+                }
             }
 
-            int amountRemoved = amountBefore - amountAfter;
-
-            MineCICD.changeBar(bar, getRichMessage("bossbar-removed", true, new HashMap<String, String>() {{
-                put("amount", String.valueOf(amountRemoved));
+            String barKey = autoCommit ? "bossbar-removed" : "bossbar-removed-staged";
+            int finalAmountRemoved = amountRemoved;
+            MineCICD.changeBar(bar, getRichMessage(barKey, true, new HashMap<String, String>() {{
+                put("amount", String.valueOf(finalAmountRemoved));
             }}), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
             return amountRemoved;

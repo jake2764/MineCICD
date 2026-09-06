@@ -4,10 +4,10 @@
 
     <groupId>ml.konstanius</groupId>
     <artifactId>MineCICD</artifactId>
-    <version>2.3</version>
+    <version>3.1</version>
     <packaging>jar</packaging>
     <name>MineCICD</name>
-    <description>A CI/CD plugin for Minecraft Spigot Servers to speed up development processes</description>
+    <description>A CI/CD plugin for Paper / Folia-family Minecraft servers to speed up development processes</description>
 
     <contributors>
         <contributor>

@@ -32,6 +32,17 @@ public class Migration {
                 MineCICD.config.set("version", 20201);
                 MineCICD.plugin.saveConfig();
             }
+
+            if (fileConfigVersion < 20202) {
+                // New "auto-commit" option. Write it into the existing file (ignoreDefault = true, so a
+                // value already set by the user is left alone) and default it to the historical behaviour
+                // (add/remove commit and push immediately).
+                if (!MineCICD.config.contains("auto-commit", true)) {
+                    MineCICD.config.set("auto-commit", true);
+                }
+                MineCICD.config.set("version", 20202);
+                MineCICD.plugin.saveConfig();
+            }
         }
     }
 }

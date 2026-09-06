@@ -108,8 +108,10 @@ public class BaseCommand implements CommandExecutor {
                         return;
                     }
 
-                    reply(sender, getRichMessage("add-success", true, new HashMap<String, String>() {{
+                    String addKey = Config.getBoolean("auto-commit") ? "add-success" : "add-staged-success";
+                    reply(sender, getRichMessage(addKey, true, new HashMap<String, String>() {{
                         put("amount", String.valueOf(addedAmount));
+                        put("label", label);
                     }}));
                     break;
                 }
@@ -170,8 +172,10 @@ public class BaseCommand implements CommandExecutor {
                         return;
                     }
 
-                    reply(sender, getRichMessage("remove-success", true, new HashMap<String, String>() {{
+                    String removeKey = Config.getBoolean("auto-commit") ? "remove-success" : "remove-staged-success";
+                    reply(sender, getRichMessage(removeKey, true, new HashMap<String, String>() {{
                         put("amount", String.valueOf(removedAmount));
+                        put("label", label);
                     }}));
                     break;
                 }

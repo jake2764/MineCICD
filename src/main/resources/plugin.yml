@@ -1,5 +1,5 @@
 name: MineCICD
-version: '2.3'
+version: '3.1'
 main: ml.konstanius.minecicd.MineCICD
 api-version: '26.1'
 folia-supported: true
