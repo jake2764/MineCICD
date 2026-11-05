@@ -15,14 +15,13 @@ import java.util.*;
 
 /**
  * Functionality documentation:
- * <p>
  * - Uses Git native filters, clean and smudge<br>
  * - .gitattributes file is used to specify the filter associated with each file<br>
- * - .git/config file is used to specify the individual "minecicd-replace.exe ..." commands for each filter<br>
- * - secrets cannot contain the single quote character (" ' ")<br>
- * - each file can only have one filter, but each sed command may replace multiple placeholders<br>
+ * - .git/config file is used to specify the individual "*-replace.exe ..." commands for each filter<br>
+ * - the replace executable does a literal string replacement (no regex, no shell involved), so secrets<br>
+ *   and identifiers may contain any character, including quotes and newlines<br>
+ * - each file can only have one filter, but each filter command may replace multiple placeholders<br>
  * - the name of the filter in the .git/config and .gitattributes files will be the same as the relative file path that it is applied to<br>
- * <p>
  * Each secret has the following:
  * - A unique identifier, which is the same as its {{identifier}} placeholder will be<br>
  * - A file that it is associated with<br>
@@ -61,9 +60,6 @@ public class GitSecret {
             if (filePath == null) {
                 throw new InvalidConfigurationException("Every secrets block must have a file");
             }
-            if (filePath.contains("'")) {
-                throw new InvalidConfigurationException("Secrets file paths cannot contain the single quote character");
-            }
 
             Set<String> keys = section.getKeys(false);
 
@@ -75,9 +71,6 @@ public class GitSecret {
 
                 if (secret == null) {
                     throw new InvalidConfigurationException("Every secret must have a value");
-                }
-                if (secretIdentifier.contains("'") || secret.contains("'")) {
-                    throw new InvalidConfigurationException("Secrets and their identifier cannot contain the single quote character");
                 }
                 if (secretsForThisFile.contains(secretIdentifier)) {
                     throw new InvalidConfigurationException("Secrets must have unique identifiers");
@@ -92,7 +85,7 @@ public class GitSecret {
         return secrets;
     }
 
-    public static void configureGitSecretFiltering(HashMap<String, ArrayList<GitSecret>> secrets) throws IOException, InterruptedException {
+    public static void configureGitSecretFiltering(HashMap<String, ArrayList<GitSecret>> secrets) throws IOException {
         File gitConfigFile = new File(new File(".", ".git"), "config");
         if (!GitUtils.activeRepoExists()) {
             return;
@@ -124,16 +117,8 @@ public class GitSecret {
             }
         }
 
-        // Check if sed is installed
-        boolean sedInstalled = false;
-        if (!SystemUtils.IS_OS_WINDOWS) {
-            try {
-                Process process = Runtime.getRuntime().exec("which sed");
-                process.waitFor();
-                sedInstalled = process.exitValue() == 0;
-            } catch (Exception ignored) {
-                // Probably barebones Linux in Docker -> No which, no sed
-            }
+        if (!secrets.isEmpty()) {
+            ensureReplaceExecutableInstalled();
         }
 
         for (String filePath : secrets.keySet()) {
@@ -149,60 +134,60 @@ public class GitSecret {
                 cleanCommand.append(".\\\\plugins\\\\MineCICD\\\\tools\\\\windows-replace.exe");
                 smudgeCommand.append(".\\\\plugins\\\\MineCICD\\\\tools\\\\windows-replace.exe");
             } else {
-                if (sedInstalled) {
-                    cleanCommand.append(" sed");
-                    smudgeCommand.append(" sed");
-                } else {
-                    cleanCommand.append(" ./plugins/MineCICD/tools/linux-replace.exe");
-                    smudgeCommand.append(" ./plugins/MineCICD/tools/linux-replace.exe");
-                }
+                cleanCommand.append("./plugins/MineCICD/tools/linux-replace.exe");
+                smudgeCommand.append("./plugins/MineCICD/tools/linux-replace.exe");
             }
 
-            if (!sedInstalled) {
-                for (GitSecret secret : secrets.get(filePath)) {
-                    String base64Secret = Base64.getEncoder().encodeToString(secret.secret.getBytes());
-                    String base64Identifier = Base64.getEncoder().encodeToString(("{{" + secret.identifier + "}}").getBytes());
+            for (GitSecret secret : secrets.get(filePath)) {
+                String base64Secret = Base64.getEncoder().encodeToString(secret.secret.getBytes());
+                String base64Identifier = Base64.getEncoder().encodeToString(("{{" + secret.identifier + "}}").getBytes());
 
-                    cleanCommand.append(" ").append(base64Secret).append(" ").append(base64Identifier);
-                    smudgeCommand.append(" ").append(base64Identifier).append(" ").append(base64Secret);
-                }
-            } else {
-                for (GitSecret secret : secrets.get(filePath)) {
-                    cleanCommand.append(" -e 's/").append(secret.secret).append("/{{").append(secret.identifier).append("}}/g'");
-                    smudgeCommand.append(" -e 's/{{").append(secret.identifier).append("}}/").append(secret.secret).append("/g'");
-                }
+                cleanCommand.append(" ").append(base64Secret).append(" ").append(base64Identifier);
+                smudgeCommand.append(" ").append(base64Identifier).append(" ").append(base64Secret);
             }
 
             gitConfigLines.add(cleanCommand.toString());
             gitConfigLines.add(smudgeCommand.toString());
+            // Without this, a native `git` invocation against this repo (outside the plugin) would
+            // silently fall back to unfiltered content if the replace binary is missing or fails.
+            gitConfigLines.add("\trequired = true");
         }
 
         gitConfigLines.add("");
 
         Files.write(gitConfigFile.toPath(), gitConfigLines);
+    }
 
-        if (!SystemUtils.IS_OS_WINDOWS && sedInstalled) {
-            return;
-        }
-
-        // load the appropriate replace executable into the MineCICD/tools directory
+    /**
+     * Copies the platform's replace executable out of the plugin jar into plugins/MineCICD/tools
+     * if it isn't already there, and (re-)asserts the executable bit on non-Windows platforms.
+     * The bit is checked unconditionally, not just on first copy, so upgrades from older plugin
+     * versions that copied the binary without it get repaired.
+     */
+    private static void ensureReplaceExecutableInstalled() throws IOException {
         File dataDir = MineCICD.plugin.getDataFolder();
         File toolsDir = new File(dataDir, "tools");
         if (!toolsDir.exists()) {
             toolsDir.mkdirs();
         }
 
-        File replaceExecutable = new File(toolsDir, SystemUtils.IS_OS_WINDOWS ? "windows-replace.exe" : "linux-replace.exe");
-        if (replaceExecutable.exists()) {
-            return;
+        String resourceName = SystemUtils.IS_OS_WINDOWS ? "windows-replace.exe" : "linux-replace.exe";
+        File replaceExecutable = new File(toolsDir, resourceName);
+
+        if (!replaceExecutable.exists()) {
+            InputStream is = MineCICD.plugin.getResource(resourceName);
+            if (is == null) {
+                throw new IOException("Could not load the MineCICD replace executable");
+            }
+            Files.copy(is, replaceExecutable.toPath());
         }
 
-        InputStream is = MineCICD.plugin.getResource((SystemUtils.IS_OS_WINDOWS ? "windows-replace.exe" : "linux-replace.exe"));
-        if (is == null) {
-            throw new IOException("Could not load the MineCICD replace executable");
+        if (!SystemUtils.IS_OS_WINDOWS) {
+            if (!replaceExecutable.setExecutable(true, false)) {
+                throw new IOException("Could not mark " + replaceExecutable.getAbsolutePath() + " as executable. " +
+                        "Secret filtering will fail until this file has the executable bit set.");
+            }
         }
-
-        Files.copy(is, replaceExecutable.toPath());
     }
 
     public GitSecret(String identifier, String file, String secret) {

@@ -141,6 +141,7 @@ public abstract class GitUtils {
         if (isDirectory) {
             trimStart = trimStart.substring(0, trimStart.length() - 2);
         }
+
         for (int i = startIndex; i < endIndex; i++) {
             if (lines.get(i).startsWith("!/" + trimStart) || lines.get(i).startsWith("/" + trimStart)) {
                 lines.remove(i);

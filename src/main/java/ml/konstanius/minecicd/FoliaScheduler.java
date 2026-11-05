@@ -12,8 +12,7 @@ import static ml.konstanius.minecicd.MineCICD.plugin;
 /**
  * Thin wrappers around Paper/Folia's regionized scheduler APIs (GlobalRegionScheduler, AsyncScheduler,
  * Entity#getScheduler()), which replace org.bukkit.scheduler.BukkitScheduler (Bukkit.getScheduler()) -
- * unusable on Folia since there is no single main/server thread. See FOLIA-PORT.md Group 3.
- * <p>
+ * unusable on Folia since there is no single main/server thread.
  * On regular Paper these run near-immediately via Paper's own shim, so behavior there is unchanged;
  * on Folia/CanvasMC they land on the correct scheduler bucket for the kind of work being done.
  */

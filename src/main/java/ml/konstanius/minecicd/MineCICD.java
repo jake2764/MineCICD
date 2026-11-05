@@ -71,7 +71,7 @@ public final class MineCICD extends JavaPlugin {
 
             try {
                 GitSecret.configureGitSecretFiltering(GitSecret.readFromSecretsStore());
-            } catch (IOException | InvalidConfigurationException | InterruptedException e) {
+            } catch (IOException | InvalidConfigurationException e) {
                 throw new RuntimeException(e);
             }
 

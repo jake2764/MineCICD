@@ -11,6 +11,30 @@ contains everything in both sections.
 
 ---
 
+## Unreleased
+
+### Fixed
+- **Secrets containing a `/` crashed `/minecicd add` on Linux** with `sed: -e
+  expression #1, char 11: unknown option to 's'`. The Linux filter path built a
+  raw `sed -e 's/secret/{{id}}/g'` command with the secret spliced in unescaped,
+  so any secret containing `/` (or other `sed`/shell metacharacters) broke the
+  generated command. Linux now always uses the same bundled literal-replacement
+  binary Windows already used, so no secret value can break the filter syntax.
+- **A secret containing a literal newline silently shipped to the repository
+  unscrubbed.** Because `sed` matches line-by-line, a multi-line secret value
+  could never match its own placeholder pattern, so the filter ran, reported
+  success, and quietly left the raw secret in the staged/committed content.
+  The literal-replacement binary does not split on lines, so this can no longer
+  happen.
+- The copied replace binary's executable bit is now explicitly (re)asserted on
+  Linux/macOS after being copied out of the plugin jar; a prior copy without it
+  would fail every filter invocation with a permission error.
+- `secrets.yml` values and identifiers may now contain a single quote — that
+  restriction was a leftover requirement of the old `sed`-based filter and is
+  no longer needed.
+
+---
+
 ## 3.1 — 2026-09-06
 
 First released build of this fork. Includes all of 3.0.
@@ -46,7 +70,7 @@ First released build of this fork. Includes all of 3.0.
 
 ---
 
-## 3.0 — not released separately
+## 3.0
 
 The port of MineCICD off the legacy Spigot 1.13 / Java 8 / BungeeCord-chat stack
 onto modern Paper and the Folia-family regionized threading model. Every item here

@@ -1,5 +1,6 @@
 /target/
 /.idea/
 /dependency-reduced-pom.xml
-/.claude/settings.local.json
 /FOLIA-PORT.md
+/.claude/
+/.DS_Store

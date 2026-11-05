@@ -6,7 +6,7 @@ applied to the running server automatically.
 
 > This is a fork of [**Konstanius/MineCICD**](https://github.com/Konstanius/MineCICD)
 > by Konstantin Dubnack. It ports the plugin to modern Paper and the Folia-family
-> threading model and adds the `auto-commit` workflow. See [CHANGELOG.md](CHANGELOG.md)
+> threading model. It fixes major bugs and adds new features. See [CHANGELOG.md](CHANGELOG.md)
 > and [Credits](#credits).
 
 ---
@@ -241,14 +241,15 @@ real value is substituted back into the file on disk.
   file: "plugins/example-plugin-1/config.yml"
   # key  = the placeholder that appears in the repo, written as {{key}} in the file
   # value = the real secret, present only on disk
-  database_password: "password"
-  database_username: "username"
+  database_password: "password123"
+  database_username: "John.Doe"
 2:
   file: "plugins/example-plugin-2/config.yml"
-  license_key: "license_key"
+  license_key: "K7NPQ-2RXHM-9CWD4-YT6LB"
 ```
 
-Secrets and identifiers cannot contain a single quote (`'`).
+Secrets and identifiers may contain any character, including quotes, slashes, and
+newlines.
 
 ### 2. Reload **before** staging
 
@@ -295,12 +296,13 @@ git add --renormalize .        # or re-run /minecicd add <path> for the affected
 Skipping this leaves the stale, unscrubbed blob staged — **this is the most common
 way a secret leaks.**
 
-### `sed` dependency
+### How the filter works
 
-The filter uses `sed`. Windows has none, and some minimal Linux images don't
-either, so MineCICD ships fallbacks and uses them automatically:
-`plugins/MineCICD/tools/windows-replace.exe` and
-`plugins/MineCICD/tools/linux-replace.exe`.
+The filter is a small bundled binary that does a literal, non-regex string
+substitution, so there's no shell escaping to worry about and no character in
+a secret can break it. MineCICD copies the right one for your OS to
+`plugins/MineCICD/tools/windows-replace.exe` or
+`plugins/MineCICD/tools/linux-replace.exe` on first use.
 
 ---
 
@@ -355,15 +357,6 @@ tags (`<gray>`, `<green>`, …). `{placeholder}` tokens are substituted before
 parsing — leave them as written. An existing `messages.yml` that still uses legacy
 `&` colour codes keeps working unchanged through an automatic fallback; you do not
 need to migrate it.
-
----
-
-## Folia-family support
-
-MineCICD sets `folia-supported: true` and runs on Folia itself and Folia-family
-servers such as CanvasMC, as well as standard Paper. It requires Paper API 26.1.2+
-on Java 25+. Folia's own current release line is 26.1.2, so this minimum makes the
-plugin usable on real Folia, not only on forks that ship ahead of Folia's cadence.
 
 ---
 
