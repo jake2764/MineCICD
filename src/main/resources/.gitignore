@@ -17,6 +17,9 @@
 # The .gitignore is INCLUDED at all times
 !/.gitignore
 
+# The secrets template (identifiers only, no values) is INCLUDED so fresh clones know what to fill in
+!/secrets.template.yml
+
 # The MineCICD-(version) jarfile should also be excluded, since tracking it will break the plugin operation
 /plugins/MineCICD-*.jar
 

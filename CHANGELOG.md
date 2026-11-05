@@ -11,9 +11,21 @@ contains everything in both sections.
 
 ---
 
-## Unreleased
+## 3.2 — 2026-11-04
+
+### Added
+- **`secrets.template.yml`**: a tracked list of every secret identifier per file, with
+  no values. After a pull, secrets it lists that are missing locally are added to
+  `secrets.yml` as blank entries and logged, so a fresh server shows exactly what to
+  fill in instead of silently running with `{{PLACEHOLDER}}` values. Blank secrets are
+  skipped (with a warning) rather than filtered.
 
 ### Fixed
+- **Secret filtering failed on macOS and ARM Linux** (`cannot execute binary file`): the
+  bundled replace binaries are x86-64 only. The plugin now does the replacement in-process
+  through JGit's built-in filter hook, so it works on any OS/CPU. This also stops filtered
+  files gaining a trailing newline on every add/checkout, and non-UTF-8 files no longer
+  break the filter. The native binaries are still configured for plain `git` use.
 - **Secrets containing a `/` crashed `/minecicd add` on Linux** with `sed: -e
   expression #1, char 11: unknown option to 's'`. The Linux filter path built a
   raw `sed -e 's/secret/{{id}}/g'` command with the secret spliced in unescaped,

@@ -233,7 +233,12 @@ real value is substituted back into the file on disk.
 
 ### 1. Declare them in `secrets.yml`
 
-`secrets.yml` lives in the server root and is itself never tracked.
+`secrets.yml` lives in the server root and is itself never tracked. MineCICD also writes
+`secrets.template.yml` next to it: the same blocks with every value blank. The template
+*is* tracked, so a fresh clone knows which secrets it needs. Any secret in the template
+that is missing from `secrets.yml` is added there with an empty value and a warning in
+the log; fill it in and `/minecicd reload`. Existing repos need `!/secrets.template.yml`
+added to their `.gitignore` once.
 
 ```yaml
 # One numbered block per file. The number is just a unique label.
@@ -298,11 +303,12 @@ way a secret leaks.**
 
 ### How the filter works
 
-The filter is a small bundled binary that does a literal, non-regex string
-substitution, so there's no shell escaping to worry about and no character in
-a secret can break it. MineCICD copies the right one for your OS to
-`plugins/MineCICD/tools/windows-replace.exe` or
-`plugins/MineCICD/tools/linux-replace.exe` on first use.
+MineCICD does a literal, non-regex string substitution inside the plugin (through
+JGit's built-in filter hook), so it works on any OS and CPU, and no character in a
+secret can break it. For running plain `git` against the server directory, x86-64
+Linux and Windows binaries are also copied to `plugins/MineCICD/tools/`; on other
+platforms, plain `git` add/checkout of secret files fails rather than leak, so use the
+MineCICD commands.
 
 ---
 

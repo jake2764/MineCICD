@@ -310,6 +310,7 @@ public abstract class GitUtils {
                         git.reset().setMode(ResetCommand.ResetType.HARD).setRef("origin/" + branch).call();
                         git.checkout().setName(branch).call();
                         newRepo = false;
+                        GitSecret.configureGitSecretFiltering(GitSecret.readFromSecretsStore());
                     }
 
                     git.add().addFilepattern(".gitignore").call();
