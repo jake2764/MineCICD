@@ -118,6 +118,11 @@ public abstract class Script {
                     }
                 } catch (Exception e) {
                     MineCICD.logError(e);
+                    output.set(e.getMessage());
+                    result.set(1);
+                } finally {
+                    // a script with no runnable lines never sets result; without this the wait below spins forever
+                    result.compareAndSet(-1, 0);
                 }
             });
 
