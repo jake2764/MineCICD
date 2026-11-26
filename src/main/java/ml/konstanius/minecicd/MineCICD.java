@@ -90,6 +90,10 @@ public final class MineCICD extends JavaPlugin {
         int port = config.getInt("webhooks.port");
         String path = config.getString("webhooks.path");
         if (port != 0) {
+            String secret = config.getString("webhooks.secret");
+            if (secret == null || secret.isEmpty()) {
+                log("webhooks.secret is empty: anyone who can reach this port can trigger a pull and the latest commit's CICD actions.", Level.WARNING);
+            }
             try {
                 if (webServer != null) {
                     webServer.stop(0);

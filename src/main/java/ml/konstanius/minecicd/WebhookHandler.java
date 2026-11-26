@@ -14,13 +14,18 @@ import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.json.JSONObject;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -32,17 +37,19 @@ public class WebhookHandler implements HttpHandler {
     public void handle(HttpExchange t) throws IOException {
         try (final Git git = Git.open(new File("."))) {
             log("Received webhook trigger", Level.INFO);
-            StringBuilder sb = new StringBuilder();
-            InputStream ios = t.getRequestBody();
-            int i;
-            int max = 512000;
-            while ((i = ios.read()) != -1 && max-- > 0) {
-                sb.append((char) i);
+            byte[] body = t.getRequestBody().readNBytes(512001);
+            if (body.length > 512000) {
+                t.sendResponseHeaders(400, -1);
+                t.close();
+                log("Webhook failed to run due to invalid contents", Level.SEVERE);
+                return;
             }
 
-            if (max <= 0) {
-                t.sendResponseHeaders(400, 0);
-                log("Webhook failed to run due to invalid contents", Level.SEVERE);
+            String secret = Config.getString("webhooks.secret");
+            if (secret != null && !secret.isEmpty() && !signatureValid(body, t.getRequestHeaders().getFirst("X-Hub-Signature-256"), secret)) {
+                t.sendResponseHeaders(401, -1);
+                t.close();
+                log("Webhook rejected: missing or wrong X-Hub-Signature-256 (check webhooks.secret)", Level.WARNING);
                 return;
             }
 
@@ -52,7 +59,7 @@ public class WebhookHandler implements HttpHandler {
             os.write(response.getBytes());
             os.close();
 
-            JSONObject json = new JSONObject(sb.toString());
+            JSONObject json = new JSONObject(new String(body, StandardCharsets.UTF_8));
 
             String branch = git.getRepository().getBranch();
             if (!json.getString("ref").equals("refs/heads/" + branch)) {
@@ -281,6 +288,19 @@ public class WebhookHandler implements HttpHandler {
                     MineCICD.busyLock.set(false);
                 }
             });
+        }
+    }
+
+    /** GitHub-style check: header must be "sha256=" + hex HMAC-SHA256 of the raw body, keyed with the secret. */
+    static boolean signatureValid(byte[] body, String header, String secret) {
+        if (header == null) return false;
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String expected = "sha256=" + HexFormat.of().formatHex(mac.doFinal(body));
+            return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), header.getBytes(StandardCharsets.UTF_8));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
         }
     }
 }

@@ -112,6 +112,8 @@ Have the remote notify the server on every push so you don't need to run
    - Payload URL: `http://<your server ip>:8080/minecicd`
      (port and path are configurable under `webhooks` in `config.yml`).
    - Content type: `application/json`.
+   - Secret: a long random string; put the same value in `webhooks.secret` in
+     `config.yml`. Requests without a valid signature are then rejected.
    - Trigger: **push events** only.
 2. Done. Commits now apply automatically, and you can use commit actions.
 
@@ -201,6 +203,7 @@ bossbar:
 webhooks:
   port: 8080          # listener port; 0 disables the webhook listener
   path: "minecicd"    # listener path -> http://<ip>:<port>/<path>
+  secret: ""          # same value as the GitHub webhook "Secret"; empty = no signature check
 
   # What a webhook commit is allowed to trigger. Tighten these on production.
   allow-commands: true

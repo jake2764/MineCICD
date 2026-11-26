@@ -42,6 +42,9 @@ webhooks:
   port: 8080
   # The path to listen on
   path: "minecicd"
+  # Shared secret: put the same value in the webhook's "Secret" field on GitHub. Requests without a
+  # valid X-Hub-Signature-256 are then rejected. Empty = no check (anyone who can reach the port can trigger a pull).
+  secret: ""
 
   # Webhook listener configuration
   # minecicd.notify is used for identifying who to notify when a webhook event is received
