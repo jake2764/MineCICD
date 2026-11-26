@@ -332,33 +332,7 @@ public abstract class GitUtils {
                                 if (files != null) {
                                     for (File file : files) {
                                         if (file.getName().endsWith(".jar") && !file.getName().contains("MineCICD") && !file.getName().contains("PlugMan")) {
-                                            String pluginStripped = file.getName();
-                                            // up until first "-" or " " or "." or "_"
-                                            int index = pluginStripped.indexOf("-");
-                                            if (index == -1) index = pluginStripped.indexOf(" ");
-                                            if (index == -1) index = pluginStripped.indexOf("_");
-                                            if (index == -1) index = pluginStripped.indexOf(".");
-                                            if (index != -1) {
-                                                pluginStripped = pluginStripped.substring(0, index);
-                                            }
-
-                                            // run "plugman unload <plugin>"
-                                            String command = "plugman unload " + pluginStripped;
-                                            try {
-                                                String finalPluginStripped = pluginStripped;
-                                                FoliaScheduler.callGlobal(() -> {
-                                                    try {
-                                                        MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
-                                                    } catch (Exception e) {
-                                                        MineCICD.log("Failed to unload plugin " + finalPluginStripped, Level.SEVERE);
-                                                        MineCICD.logError(e);
-                                                    }
-                                                    return null;
-                                                }).get(30, TimeUnit.SECONDS);
-                                            } catch (Exception e) {
-                                                MineCICD.log("Failed to unload plugin " + pluginStripped, Level.SEVERE);
-                                                MineCICD.logError(e);
-                                            }
+                                            plugman("unload", file.getName());
                                         }
                                     }
                                 }
@@ -374,33 +348,7 @@ public abstract class GitUtils {
                                 if (files != null) {
                                     for (File file : files) {
                                         if (file.getName().endsWith(".jar") && !file.getName().contains("MineCICD") && !file.getName().contains("PlugMan")) {
-                                            String pluginStripped = file.getName();
-                                            // up until first "-" or " " or "." or "_"
-                                            int index = pluginStripped.indexOf("-");
-                                            if (index == -1) index = pluginStripped.indexOf(" ");
-                                            if (index == -1) index = pluginStripped.indexOf("_");
-                                            if (index == -1) index = pluginStripped.indexOf(".");
-                                            if (index != -1) {
-                                                pluginStripped = pluginStripped.substring(0, index);
-                                            }
-
-                                            // run "plugman unload <plugin>"
-                                            String command = "plugman load " + pluginStripped;
-                                            try {
-                                                String finalPluginStripped = pluginStripped;
-                                                FoliaScheduler.callGlobal(() -> {
-                                                    try {
-                                                        MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
-                                                    } catch (Exception e) {
-                                                        MineCICD.log("Failed to load plugin " + finalPluginStripped, Level.SEVERE);
-                                                        MineCICD.logError(e);
-                                                    }
-                                                    return null;
-                                                }).get(30, TimeUnit.SECONDS);
-                                            } catch (Exception e) {
-                                                MineCICD.log("Failed to load plugin " + pluginStripped, Level.SEVERE);
-                                                MineCICD.logError(e);
-                                            }
+                                            plugman("load", file.getName());
                                         }
                                     }
                                 }
@@ -440,34 +388,7 @@ public abstract class GitUtils {
                             if (!toDisable.isEmpty()) {
                                 // Disable these plugins
                                 for (String plugin : toDisable) {
-                                    String pluginStripped = plugin;
-                                    // up until first "-" or " " or "." or "_"
-                                    int index = pluginStripped.indexOf("-");
-                                    if (index == -1) index = pluginStripped.indexOf(" ");
-                                    if (index == -1) index = pluginStripped.indexOf("_");
-                                    if (index == -1) index = pluginStripped.indexOf(".");
-                                    if (index != -1) {
-                                        pluginStripped = pluginStripped.substring(0, index);
-                                    } else {
-                                        pluginStripped = plugin;
-                                    }
-                                    // run "plugman unload <plugin>"
-                                    String command = "plugman unload " + pluginStripped;
-                                    try {
-                                        String finalPluginStripped = pluginStripped;
-                                        FoliaScheduler.callGlobal(() -> {
-                                            try {
-                                                MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
-                                            } catch (Exception e) {
-                                                MineCICD.log("Failed to unload plugin " + finalPluginStripped, Level.SEVERE);
-                                                MineCICD.logError(e);
-                                            }
-                                            return null;
-                                        }).get(30, TimeUnit.SECONDS);
-                                    } catch (Exception e) {
-                                        MineCICD.log("Failed to unload plugin " + pluginStripped, Level.SEVERE);
-                                        MineCICD.logError(e);
-                                    }
+                                    plugman("unload", plugin);
                                 }
                             }
                         }
@@ -481,34 +402,7 @@ public abstract class GitUtils {
                         if (!toEnable.isEmpty()) {
                             // Enable these plugins
                             for (String plugin : toEnable) {
-                                String pluginStripped = plugin;
-                                // up until first "-" or " " or "." or "_"
-                                int index = pluginStripped.indexOf("-");
-                                if (index == -1) index = pluginStripped.indexOf(" ");
-                                if (index == -1) index = pluginStripped.indexOf("_");
-                                if (index == -1) index = pluginStripped.indexOf(".");
-                                if (index != -1) {
-                                    pluginStripped = pluginStripped.substring(0, index);
-                                } else {
-                                    pluginStripped = plugin;
-                                }
-                                // run "plugman load <plugin>"
-                                String command = "plugman load " + pluginStripped;
-                                try {
-                                    String finalPluginStripped = pluginStripped;
-                                    FoliaScheduler.callGlobal(() -> {
-                                        try {
-                                            MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
-                                        } catch (Exception e) {
-                                            MineCICD.log("Failed to load plugin " + finalPluginStripped, Level.SEVERE);
-                                            MineCICD.logError(e);
-                                        }
-                                        return null;
-                                    }).get(30, TimeUnit.SECONDS);
-                                } catch (Exception e) {
-                                    MineCICD.log("Failed to load plugin " + pluginStripped, Level.SEVERE);
-                                    MineCICD.logError(e);
-                                }
+                                plugman("load", plugin);
                             }
                         }
                     }
@@ -534,6 +428,29 @@ public abstract class GitUtils {
             throw e;
         } finally {
             if (ownsBusy) busyLock.set(false);
+        }
+    }
+
+    /**
+     * Runs "plugman load|unload" for a plugin jar, on the global scheduler.
+     * shortcut: the plugin name is guessed from the jar file name (cut at the first -, space, _ or .),
+     * so jars named differently from their plugin are missed; read plugin.yml if that matters.
+     */
+    private static void plugman(String action, String jarName) {
+        String name = jarName;
+        int index = name.indexOf("-");
+        if (index == -1) index = name.indexOf(" ");
+        if (index == -1) index = name.indexOf("_");
+        if (index == -1) index = name.indexOf(".");
+        if (index != -1) name = name.substring(0, index);
+
+        String command = "plugman " + action + " " + name;
+        try {
+            FoliaScheduler.callGlobal(() -> MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command))
+                    .get(30, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            MineCICD.log("Failed to " + action + " plugin " + name, Level.SEVERE);
+            MineCICD.logError(e);
         }
     }
 
