@@ -11,6 +11,38 @@ contains everything in both sections.
 
 ---
 
+## 3.2.1 — 2026-11-26
+
+Bug-fix release.
+
+### Added
+- `webhooks.secret`: when set, the webhook listener verifies GitHub's
+  `X-Hub-Signature-256` and rejects unsigned or wrongly signed requests with 401.
+  Empty (the default) keeps the old unauthenticated behaviour and logs a warning.
+
+### Fixed
+- Scripts: `! ` system-shell lines dropped the first character of the command
+  (`! echo hi` ran `cho hi`).
+- Scripts: a script with no runnable lines (empty, or comments only) hung forever
+  while holding the busy lock, blocking every later command and webhook.
+- Webhooks: `allow-commands: false` was ignored; `CICD run` lines always ran.
+- Push, add, remove, revert and the initial setup commit reported success when the
+  remote rejected the push (e.g. it had commits the server had not pulled). They
+  now fail with the rejection status.
+- `/minecicd rollback` crashed (`NullPointerException`) when the target was two
+  or more commits back.
+- Commands only checked the busy lock instead of taking it, so a webhook arriving
+  mid-command could run a second git operation on the repo at the same time.
+  Commands now hold the lock until they finish.
+- Startup no longer looks up the public IP from checkip.amazonaws.com. If that
+  site was unreachable the plugin failed to enable (and `/minecicd status` gave no
+  reply). The listener address is now logged as `http://<server-ip>:<port>/<path>`.
+- Secret filtering silently did nothing for files whose path contains a space
+  (`.gitattributes` splits on whitespace), so the real secret was committed and
+  pushed. Such paths now match, and filter names are space-free.
+
+---
+
 ## 3.2 — 2026-11-04
 
 ### Added
