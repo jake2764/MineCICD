@@ -146,17 +146,17 @@ public class WebhookHandler implements HttpHandler {
                         DiffEntry.ChangeType type = diff.getChangeType();
                         switch (type) {
                             case ADD:
-                                changesBuilder.append("<green>+ ").append(diff.getNewPath()).append("\n");
+                                changesBuilder.append("<green>+ ").append(Messages.escape(diff.getNewPath())).append("\n");
                                 break;
                             case DELETE:
-                                changesBuilder.append("<red>- ").append(diff.getOldPath()).append("\n");
+                                changesBuilder.append("<red>- ").append(Messages.escape(diff.getOldPath())).append("\n");
                                 break;
                             case MODIFY:
-                                changesBuilder.append("<aqua># ").append(diff.getNewPath()).append("\n");
+                                changesBuilder.append("<aqua># ").append(Messages.escape(diff.getNewPath())).append("\n");
                                 break;
                             case COPY:
                             case RENAME:
-                                changesBuilder.append("<aqua># ").append(diff.getOldPath()).append(" <gray>→ <aqua>").append(diff.getNewPath()).append("\n");
+                                changesBuilder.append("<aqua># ").append(Messages.escape(diff.getOldPath())).append(" <gray>→ <aqua>").append(Messages.escape(diff.getNewPath())).append("\n");
                                 break;
                         }
                     }

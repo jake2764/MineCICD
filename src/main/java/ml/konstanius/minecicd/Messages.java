@@ -41,9 +41,9 @@ public abstract class Messages {
      * exception text - as opposed to placeholders like {@code changes}, which the plugin itself builds using
      * intentional MiniMessage tags (mixed with untrusted fragments already handled at the point they're built
      * in, e.g. diff paths). Escaping every substituted value indiscriminately would neutralise those
-     * intentional tags along with it; scoping to just these two matches where the actual risk was identified.
+     * intentional tags along with it, so only placeholders that carry untrusted text are listed.
      */
-    private static final java.util.Set<String> ESCAPED_PLACEHOLDERS = java.util.Set.of("message", "error");
+    private static final java.util.Set<String> ESCAPED_PLACEHOLDERS = java.util.Set.of("message", "error", "author", "change");
 
     public static String getMessage(String message, boolean prefixed, Map<String, String> variables) {
         String msg = getMessage(message, prefixed);
@@ -59,12 +59,17 @@ public abstract class Messages {
             // has no '\>' escape). The legacy '&'-code format has no equivalent escape convention, so this
             // only applies on the MiniMessage side; see isLegacyTemplate.
             if (!legacy && value != null && ESCAPED_PLACEHOLDERS.contains(key)) {
-                value = value.replace("<", "\\<");
+                value = escape(value);
             }
             msg = msg.replace("{" + key + "}", value);
         }
 
         return msg;
+    }
+
+    /** Makes untrusted text (commit messages, author names, file paths) literal inside a MiniMessage template. */
+    public static String escape(String text) {
+        return text.replace("<", "\\<");
     }
 
     public static Component getRichMessage(String message, boolean prefixed) {
