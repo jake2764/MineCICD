@@ -150,9 +150,9 @@ All are subcommands of `/minecicd` (aliases: `/mcicd`, `/cicd`, `/git`, `/minegi
 | `/minecicd diff <local / remote>` | List local uncommitted changes, or changes on the remote branch not yet pulled. |
 | `/minecicd log <page / commit hash / link>` | Browse commit history, or show one commit's details and changed files. |
 | `/minecicd status` | Show branch, remote, webhook listener status and address, and local/remote pending-change counts. |
-| `/minecicd reset <commit hash / link>` | Hard-reset the branch to a commit. Does not create a revert commit. |
+| `/minecicd reset <commit hash / link>` | Restore every tracked file to how it was at a commit, as a new commit that is pushed. History is kept. |
 | `/minecicd revert <commit hash / link>` | Create a commit that undoes a specific commit's changes. |
-| `/minecicd rollback <dd.MM.yyyy HH:mm:ss>` | Hard-reset the branch to the last commit before the given time. |
+| `/minecicd rollback <dd.MM.yyyy HH:mm:ss>` | Same as `reset`, using the last commit before the given time. |
 | `/minecicd script <script name>` | Run a script from `plugins/MineCICD/scripts`. |
 | `/minecicd resolve <merge-abort / repo-reset / reset-local-changes>` | Recover from a bad state: abort an in-progress merge, wipe and re-clone the repo, or discard local changes. |
 | `/minecicd reload` | Reload `config.yml`, `messages.yml`, the secrets filter config, and the webhook listener. |

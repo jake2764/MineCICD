@@ -764,7 +764,15 @@ public abstract class GitUtils {
         String bar = MineCICD.addBar(getRichMessage("bossbar-resetting", true), BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
 
         try (Git git = Git.open(new File("."))) {
+            ObjectId head = git.getRepository().resolve("HEAD");
             git.reset().setMode(ResetCommand.ResetType.HARD).setRef(commit).call();
+            if (!head.equals(git.getRepository().resolve("HEAD"))) {
+                // Record the old tree as a new commit on top of HEAD and push it; a bare hard reset only
+                // moved this server back, and the next pull fast-forwarded it to the remote again.
+                git.reset().setMode(ResetCommand.ResetType.SOFT).setRef(head.getName()).call();
+                RevCommit resetCommit = git.commit().setAuthor("MineCICD", "MineCICD").setMessage("MineCICD reset to " + commit).call();
+                checkPushed(git.push().add(resetCommit.getName()).setCredentialsProvider(getCredentials()).call());
+            }
             MineCICD.changeBar(bar, getRichMessage("bossbar-reset", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
         } catch (Exception e) {
