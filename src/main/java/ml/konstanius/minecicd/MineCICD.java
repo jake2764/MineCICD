@@ -62,6 +62,13 @@ public final class MineCICD extends JavaPlugin {
                 throw new RuntimeException(e);
             }
         } else {
+            try {
+                Migration.migrate();
+            } catch (IOException | InvalidConfigurationException e) {
+                throw new RuntimeException(e);
+            }
+            if (!isEnabled()) return; // migrate() disables the plugin for pre-2.2 configs
+
             GitUtils.loadGitIgnore();
             Messages.loadMessages();
             Script.loadDefaultScript();
