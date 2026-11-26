@@ -14,12 +14,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.net.InetSocketAddress;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -100,21 +97,12 @@ public final class MineCICD extends JavaPlugin {
                     webServer = null;
                 }
 
-                String serverIp;
-                try {
-                    URL whatismyip = new URL("https://checkip.amazonaws.com");
-                    BufferedReader in = new BufferedReader(new InputStreamReader(whatismyip.openStream()));
-                    serverIp = in.readLine();
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
-                }
-
                 webServer = HttpServer.create(new InetSocketAddress(port), 0);
                 webServer.createContext("/" + path, new WebhookHandler());
                 webServer.setExecutor(null);
                 webServer.start();
 
-                log("MineCICD is now listening on: \"http://" + serverIp + ":" + port + "/" + path + "\"", Level.INFO);
+                log("MineCICD is now listening on: \"http://<server-ip>:" + port + "/" + path + "\"", Level.INFO);
             } catch (IOException e) {
                 logError(e);
             }
