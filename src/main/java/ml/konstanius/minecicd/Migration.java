@@ -6,6 +6,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Objects;
 import java.util.logging.Level;
 
@@ -41,6 +42,19 @@ public class Migration {
                     MineCICD.config.set("auto-commit", true);
                 }
                 MineCICD.config.set("version", 20202);
+                MineCICD.plugin.saveConfig();
+            }
+
+            if (fileConfigVersion < 20203) {
+                // New "webhooks.secret" (3.2.1). Written empty so admins see the option; empty = no signature
+                // check, the old behaviour.
+                if (!MineCICD.config.contains("webhooks.secret", true)) {
+                    MineCICD.config.set("webhooks.secret", "");
+                    MineCICD.config.setComments("webhooks.secret", List.of(
+                            "Shared secret: put the same value in the webhook's \"Secret\" field on GitHub. Requests without a",
+                            "valid X-Hub-Signature-256 are then rejected. Empty = no check (anyone who can reach the port can trigger a pull)."));
+                }
+                MineCICD.config.set("version", 20203);
                 MineCICD.plugin.saveConfig();
             }
         }

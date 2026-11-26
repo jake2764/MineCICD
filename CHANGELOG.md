@@ -19,6 +19,9 @@ Bug-fix release.
 - `webhooks.secret`: when set, the webhook listener verifies GitHub's
   `X-Hub-Signature-256` and rejects unsigned or wrongly signed requests with 401.
   Empty (the default) keeps the old unauthenticated behaviour and logs a warning.
+- Config schema `20202` → `20203`. On first start, migration writes
+  `webhooks.secret: ""` (with its comment) into an existing `config.yml`; other
+  values are left alone.
 
 ### Fixed
 - Scripts: `! ` system-shell lines dropped the first character of the command

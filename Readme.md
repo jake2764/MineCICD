@@ -212,11 +212,12 @@ webhooks:
   allow-global-reload: false
   allow-restart: true
 
-version: 20202         # config schema version - do not edit
+version: 20203         # config schema version - do not edit
 ```
 
 An existing `config.yml` from an older build that lacks `auto-commit` keeps the
-default (`true`); the value is written into the file on the next start.
+default (`true`); the value is written into the file on the next start. The same
+goes for `webhooks.secret` (written empty, meaning no signature check).
 
 ### File filtering
 
