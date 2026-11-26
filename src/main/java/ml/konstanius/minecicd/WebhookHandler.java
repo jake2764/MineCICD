@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -92,9 +93,17 @@ public class WebhookHandler implements HttpHandler {
                     boolean allowRestart = Config.getBoolean("webhooks.allow-restart");
                     boolean allowScripts = Config.getBoolean("webhooks.allow-scripts");
 
-                    RevCommit latestCommit = git.log().setMaxCount(1).call().iterator().next();
+                    ObjectId oldHeadId = git.getRepository().resolve(oldHead);
+                    ObjectId newHeadId = git.getRepository().resolve(newHead);
 
-                    String[] lines = latestCommit.getFullMessage().split("\n");
+                    // Every commit this pull brought in, oldest first - not just the newest (or a merge commit).
+                    ArrayList<String> lines = new ArrayList<>();
+                    Iterable<RevCommit> newCommits = oldHeadId == null
+                            ? git.log().setMaxCount(1).call()
+                            : git.log().addRange(oldHeadId, newHeadId).call();
+                    for (RevCommit c : newCommits) {
+                        lines.addAll(0, Arrays.asList(c.getFullMessage().split("\n")));
+                    }
                     ArrayList<String> individualReload = new ArrayList<>();
                     ArrayList<String> commands = new ArrayList<>();
                     ArrayList<String> scripts = new ArrayList<>();
@@ -126,9 +135,6 @@ public class WebhookHandler implements HttpHandler {
                     PersonIdent author = latest.getAuthorIdent();
                     String name = author.getName();
                     Date cal = author.getWhen();
-
-                    ObjectId oldHeadId = git.getRepository().resolve(oldHead);
-                    ObjectId newHeadId = git.getRepository().resolve(newHead);
 
                     List<DiffEntry> diffs = GitUtils.getChangesBetween(git, oldHeadId, newHeadId);
 
