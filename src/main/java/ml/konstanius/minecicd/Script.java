@@ -59,7 +59,7 @@ public abstract class Script {
 
                         if (line.startsWith("! ")) {
                             try {
-                                ProcessBuilder b = new ProcessBuilder(line.substring(3).split(" "));
+                                ProcessBuilder b = new ProcessBuilder(line.substring(2).split(" "));
                                 b.inheritIO();
                                 Process p = b.start();
                                 result.set(p.waitFor());
