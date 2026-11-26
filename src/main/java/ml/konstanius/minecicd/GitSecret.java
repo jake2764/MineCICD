@@ -189,6 +189,11 @@ public class GitSecret {
         });
     }
 
+    /** Filter names are attribute values, so they can't contain spaces; %-escaping keeps distinct paths distinct. */
+    static String filterName(String filePath) {
+        return filePath.replace("%", "%25").replace(" ", "%20");
+    }
+
     private static String quote(String s) {
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
@@ -206,7 +211,8 @@ public class GitSecret {
 
         StringBuilder gitAttributesContent = new StringBuilder();
         for (String filePath : secrets.keySet()) {
-            gitAttributesContent.append(filePath).append(" filter=").append(filePath).append("\n");
+            // .gitattributes splits on whitespace: '?' matches the space in the pattern, and the filter name has none.
+            gitAttributesContent.append(filePath.replace(" ", "?")).append(" filter=").append(filterName(filePath)).append("\n");
         }
         Files.write(gitAttributesFile.toPath(), gitAttributesContent.toString().getBytes());
 
@@ -239,7 +245,7 @@ public class GitSecret {
                 continue;
             }
 
-            gitConfigLines.add("[filter \"" + filePath + "\"]");
+            gitConfigLines.add("[filter \"" + filterName(filePath) + "\"]");
 
             StringBuilder cleanCommand = new StringBuilder("\tclean = ");
             StringBuilder smudgeCommand = new StringBuilder("\tsmudge = ");
@@ -269,8 +275,8 @@ public class GitSecret {
             // so filtering works on every OS/CPU. The native command above is only for plain `git`.
             gitConfigLines.add("\tuseJGitBuiltin = true");
             List<GitSecret> fileSecrets = secrets.get(filePath);
-            registerBuiltin(filePath + "/clean", fileSecrets, true);
-            registerBuiltin(filePath + "/smudge", fileSecrets, false);
+            registerBuiltin(filterName(filePath) + "/clean", fileSecrets, true);
+            registerBuiltin(filterName(filePath) + "/smudge", fileSecrets, false);
         }
 
         gitConfigLines.add("");
