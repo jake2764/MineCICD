@@ -40,6 +40,28 @@ Bug-fix release.
 - Secret filtering silently did nothing for files whose path contains a space
   (`.gitattributes` splits on whitespace), so the real secret was committed and
   pushed. Such paths now match, and filter names are space-free.
+- Webhooks: `CICD` actions in every commit of a push now run (oldest first). Only
+  the newest commit's message was read, so actions in earlier commits, or behind
+  a merge commit, were skipped.
+- Webhooks: `CICD reload <plugin>` now uses the plugin's real name. It cut the name
+  at the first `-`, `_`, `.` or space, so `Multiverse-Core` reloaded `Multiverse`.
+- Webhooks: `CICD reload`, `run` and `script` need a space before their argument.
+  `CICD reload` with no name cancelled every action in the push, and
+  `CICD running tests` ran the console command `ing tests`.
+- Webhooks: payloads up to 25 MB (GitHub's limit) are accepted; big pushes over
+  the old 512 KB cap were rejected and never pulled.
+- Scripts: `! ` programs no longer run on the server tick thread. A slow one froze
+  the server, and past 60 s Paper's watchdog could kill it.
+- `/minecicd reset` and `rollback` now commit the restored files and push them.
+  A bare hard reset was undone by the next pull.
+- `/minecicd add` and `remove` with auto-commit now commit only the target path
+  and `.gitignore`, not every other pending edit on the server.
+- Author names and file paths are escaped in chat messages; a crafted author name
+  or path could put a clickable command in staff chat.
+- Secret filtering replaces longer secrets first, so a secret that contains
+  another one (user `mc`, password `mc2024!`) is no longer partly committed.
+- Config migrations now run on a normal startup. They only ran on the 1.x upgrade
+  path, so `auto-commit` was never written into older `config.yml` files.
 
 ---
 
