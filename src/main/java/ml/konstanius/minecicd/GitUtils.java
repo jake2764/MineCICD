@@ -661,13 +661,16 @@ public abstract class GitUtils {
 
             int added;
             try (Git git = Git.open(new File("."))) {
-                git.add().addFilepattern(".").call();
-
                 if (autoCommit) {
-                    RevCommit commit = git.commit().setAuthor(author, author).setAll(true).setMessage("MineCICD added \"" + relativePath + "\"").call();
+                    // Unstage everything, then stage only this path and .gitignore, so other pending
+                    // edits stay out of this commit. (git add applies the secret filters; setOnly would not.)
+                    git.reset().call();
+                    git.add().addFilepattern(relativePath).addFilepattern(".gitignore").call();
+                    RevCommit commit = git.commit().setAuthor(author, author).setMessage("MineCICD added \"" + relativePath + "\"").call();
                     checkPushed(git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call());
                     added = getIncludedFiles().size() - before;
                 } else {
+                    git.add().addFilepattern(".").call();
                     // auto-commit disabled: nothing is committed, so HEAD has not moved and an
                     // included-files (commit tree) diff would always report 0. Count what is now staged
                     // for addition instead - that is what "/minecicd push" will commit.
@@ -718,11 +721,15 @@ public abstract class GitUtils {
 
             int amountRemoved;
             try (Git git = Git.open(new File("."))) {
+                if (autoCommit) {
+                    git.reset().call(); // commit only this removal and .gitignore, not other pending edits
+                }
                 git.rm().setCached(true).addFilepattern(relativePath).call();
                 removeFromGitIgnore(relativePath, file.isDirectory());
 
                 if (autoCommit) {
-                    RevCommit commit = git.commit().setAuthor(author, author).setAll(true).setMessage("MineCICD removed \"" + relativePath + "\"").call();
+                    git.add().addFilepattern(".gitignore").call();
+                    RevCommit commit = git.commit().setAuthor(author, author).setMessage("MineCICD removed \"" + relativePath + "\"").call();
                     checkPushed(git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call());
                     amountRemoved = amountBefore - getIncludedFiles().size();
                 } else {
