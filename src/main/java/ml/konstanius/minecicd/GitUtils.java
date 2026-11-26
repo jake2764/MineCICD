@@ -4,6 +4,7 @@ import net.kyori.adventure.bossbar.BossBar;
 import org.apache.commons.io.FileUtils;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.ListBranchCommand;
 import org.eclipse.jgit.api.ResetCommand;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.api.errors.NoHeadException;
@@ -285,15 +286,21 @@ public abstract class GitUtils {
             boolean changes;
             String oldCommit = getCurrentRevision();
             if (!activeRepoExists()) {
-                try (Git git = Git.init().setDirectory(new File(".")).call()) {
+                try (Git git = Git.init().setDirectory(new File(".")).setInitialBranch(branch).call()) {
                     GitSecret.configureGitSecretFiltering(GitSecret.readFromSecretsStore());
                     git.remoteAdd().setName("origin").setUri(new URIish(repo)).call();
                     git.fetch().setCredentialsProvider(getCredentials()).call();
 
                     boolean newRepo = true;
-                    if (git.branchList().call().stream().anyMatch(ref -> ref.getName().equals("refs/remotes/origin/" + branch))) {
-                        git.reset().setMode(ResetCommand.ResetType.HARD).setRef("origin/" + branch).call();
-                        git.checkout().setName(branch).call();
+                    if (git.branchList().setListMode(ListBranchCommand.ListMode.REMOTE).call().stream().anyMatch(ref -> ref.getName().equals("refs/remotes/origin/" + branch))) {
+                        try {
+                            git.reset().setMode(ResetCommand.ResetType.HARD).setRef("origin/" + branch).call();
+                            git.checkout().setName(branch).call();
+                        } catch (Exception e) {
+                            // Never fall through to the "initial setup" commit: it would push unrelated history.
+                            throw new IOException("origin/" + branch + " exists but checking it out failed (" + e.getMessage()
+                                    + "). Nothing was committed or pushed. Fix the cause, run /minecicd resolve repo-reset, then pull again.", e);
+                        }
                         newRepo = false;
                         GitSecret.configureGitSecretFiltering(GitSecret.readFromSecretsStore());
                     }
