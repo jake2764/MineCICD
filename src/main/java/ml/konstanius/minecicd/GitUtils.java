@@ -19,6 +19,8 @@ import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevTree;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.transport.CredentialsProvider;
+import org.eclipse.jgit.transport.PushResult;
+import org.eclipse.jgit.transport.RemoteRefUpdate;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 import org.eclipse.jgit.treewalk.AbstractTreeIterator;
@@ -316,7 +318,7 @@ public abstract class GitUtils {
                     git.add().addFilepattern(".gitignore").call();
                     if (!getLocalChanges().isEmpty() || newRepo) {
                         git.commit().setAuthor("MineCICD", "MineCICD").setMessage("MineCICD initial setup commit").call();
-                        git.push().setCredentialsProvider(getCredentials()).call();
+                        checkPushed(git.push().setCredentialsProvider(getCredentials()).call());
                         try {
                             git.branchCreate().setName(branch).call();
                         } catch (RefAlreadyExistsException ignored) {
@@ -554,6 +556,19 @@ public abstract class GitUtils {
         return treeParser;
     }
 
+    /** JGit reports a rejected push in the result, not as an exception - surface it. */
+    private static void checkPushed(Iterable<PushResult> results) throws IOException {
+        for (PushResult result : results) {
+            for (RemoteRefUpdate update : result.getRemoteUpdates()) {
+                RemoteRefUpdate.Status status = update.getStatus();
+                if (status != RemoteRefUpdate.Status.OK && status != RemoteRefUpdate.Status.UP_TO_DATE) {
+                    throw new IOException("Push rejected (" + status + "). The remote has commits this server has not pulled: "
+                            + "run /minecicd pull. The commit is kept locally and goes out with the next push.");
+                }
+            }
+        }
+    }
+
     public static void push(String message, String author) throws Exception {
         if (!activeRepoExists()) {
             throw new IllegalStateException("Repository has to be pulled (cloned) before changes can be pushed.");
@@ -577,7 +592,7 @@ public abstract class GitUtils {
                 }
 
                 RevCommit commit = git.commit().setAll(true).setAuthor(author, author).setMessage(message).call();
-                git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call();
+                checkPushed(git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call());
             }
 
             MineCICD.changeBar(bar, getRichMessage("bossbar-pushed", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
@@ -650,7 +665,7 @@ public abstract class GitUtils {
 
                 if (autoCommit) {
                     RevCommit commit = git.commit().setAuthor(author, author).setAll(true).setMessage("MineCICD added \"" + relativePath + "\"").call();
-                    git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call();
+                    checkPushed(git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call());
                     added = getIncludedFiles().size() - before;
                 } else {
                     // auto-commit disabled: nothing is committed, so HEAD has not moved and an
@@ -708,7 +723,7 @@ public abstract class GitUtils {
 
                 if (autoCommit) {
                     RevCommit commit = git.commit().setAuthor(author, author).setAll(true).setMessage("MineCICD removed \"" + relativePath + "\"").call();
-                    git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call();
+                    checkPushed(git.push().add(commit.getName()).setCredentialsProvider(getCredentials()).call());
                     amountRemoved = amountBefore - getIncludedFiles().size();
                 } else {
                     // auto-commit disabled: nothing is committed, so compare against what "git rm --cached"
@@ -779,7 +794,7 @@ public abstract class GitUtils {
         try (Git git = Git.open(new File("."))) {
             ObjectId commitId = git.getRepository().resolve(commit);
             RevCommit revCommit = git.revert().include(commitId).call();
-            git.push().add(revCommit.getName()).setCredentialsProvider(getCredentials()).call();
+            checkPushed(git.push().add(revCommit.getName()).setCredentialsProvider(getCredentials()).call());
             MineCICD.changeBar(bar, getRichMessage("bossbar-reverted", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
             MineCICD.removeBar(bar, Config.getInt("bossbar.duration"));
         } catch (Exception e) {
