@@ -34,12 +34,15 @@ import java.util.logging.Level;
 import static ml.konstanius.minecicd.MineCICD.log;
 
 public class WebhookHandler implements HttpHandler {
+    /** GitHub's own payload cap; a big push (e.g. a first import) easily exceeded the old 512 KB. */
+    private static final int MAX_BODY = 25 * 1024 * 1024;
+
     @Override
     public void handle(HttpExchange t) throws IOException {
         try (final Git git = Git.open(new File("."))) {
             log("Received webhook trigger", Level.INFO);
-            byte[] body = t.getRequestBody().readNBytes(512001);
-            if (body.length > 512000) {
+            byte[] body = t.getRequestBody().readNBytes(MAX_BODY + 1);
+            if (body.length > MAX_BODY) {
                 t.sendResponseHeaders(400, -1);
                 t.close();
                 log("Webhook failed to run due to invalid contents", Level.SEVERE);
