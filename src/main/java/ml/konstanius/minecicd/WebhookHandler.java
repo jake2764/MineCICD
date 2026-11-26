@@ -179,11 +179,13 @@ public class WebhookHandler implements HttpHandler {
                         }
                     }
 
-                    for (String cmd : commands) {
-                        try {
-                            FoliaScheduler.runGlobal(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd));
-                        } catch (Exception e) {
-                            MineCICD.logError(e);
+                    if (Config.getBoolean("webhooks.allow-commands")) {
+                        for (String cmd : commands) {
+                            try {
+                                FoliaScheduler.runGlobal(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd));
+                            } catch (Exception e) {
+                                MineCICD.logError(e);
+                            }
                         }
                     }
 
