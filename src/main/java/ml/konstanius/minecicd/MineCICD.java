@@ -11,7 +11,6 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 
 import java.io.File;
@@ -84,10 +83,6 @@ public final class MineCICD extends JavaPlugin {
 
         Objects.requireNonNull(this.getCommand("minecicd")).setExecutor(new BaseCommand());
         Objects.requireNonNull(this.getCommand("minecicd")).setTabCompleter(new BaseCommandTabCompleter());
-
-        try (Git ignored = Git.open(new File("."))) {
-        } catch (Exception ignored) {
-        }
     }
 
     public static void setupWebHook() {
