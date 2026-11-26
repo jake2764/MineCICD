@@ -12,8 +12,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Scanner;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 
 import static ml.konstanius.minecicd.Messages.getMessage;
@@ -47,91 +45,39 @@ public abstract class Script {
 
             List<String> lines = Files.readAllLines(scriptFile.toPath().toAbsolutePath());
 
-            final AtomicInteger result = new AtomicInteger(-1);
-            final AtomicReference<String> output = new AtomicReference<>("");
-            FoliaScheduler.runGlobal(() -> {
+            // Runs on the caller's async thread: "! " programs block only this thread, never a tick
+            // thread (a slow one used to freeze the server and could trip the watchdog). Console lines
+            // still hop to the global scheduler, since dispatchCommand must run there.
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i);
+                if (line.startsWith("#")) {
+                    continue;
+                }
+
+                String error = null;
                 try {
-                    for (int i = 0; i < lines.size(); i++) {
-                        String line = lines.get(i);
-                        if (line.startsWith("#")) {
-                            continue;
-                        }
-
-                        if (line.startsWith("! ")) {
-                            try {
-                                ProcessBuilder b = new ProcessBuilder(line.substring(2).split(" "));
-                                b.inheritIO();
-                                Process p = b.start();
-                                result.set(p.waitFor());
-                            } catch (Exception e) {
-                                int finalI = i;
-                                output.set(getMessage(
-                                        "script-error-console",
-                                        true,
-                                        new HashMap<String, String>() {{
-                                            put("script", script);
-                                            put("line", String.valueOf(finalI + 1));
-                                            put("command", line);
-                                            put("error", e.getMessage());
-                                        }}
-                                ));
-                                result.set(1);
-                                break;
-                            }
-                        } else {
-                            try {
-                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line);
-                                result.set(0);
-                            } catch (Exception e) {
-                                int finalI = i;
-                                output.set(getMessage(
-                                        "script-error-console",
-                                        true,
-                                        new HashMap<String, String>() {{
-                                            put("script", script);
-                                            put("line", String.valueOf(finalI + 1));
-                                            put("command", line);
-                                            put("error", e.getMessage());
-                                        }}
-                                ));
-                                result.set(1);
-                            }
-                            if (result.get() == 1) {
-                                break;
-                            }
-                        }
-
-                        if (result.get() != 0) {
-                            int finalI = i;
-                            output.set(getMessage(
-                                    "script-error-console",
-                                    true,
-                                    new HashMap<String, String>() {{
-                                        put("script", script);
-                                        put("line", String.valueOf(finalI + 1));
-                                        put("command", line);
-                                        put("error", "Exited with exit code " + result.get());
-                                    }}
-                            ));
-                            break;
-                        }
+                    if (line.startsWith("! ")) {
+                        ProcessBuilder b = new ProcessBuilder(line.substring(2).split(" "));
+                        b.inheritIO();
+                        int code = b.start().waitFor();
+                        if (code != 0) error = "Exited with exit code " + code;
+                    } else {
+                        FoliaScheduler.callGlobal(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line)).get();
                     }
                 } catch (Exception e) {
-                    MineCICD.logError(e);
-                    output.set(e.getMessage());
-                    result.set(1);
-                } finally {
-                    // a script with no runnable lines never sets result; without this the wait below spins forever
-                    result.compareAndSet(-1, 0);
+                    error = String.valueOf(e.getMessage());
                 }
-            });
 
-            while (result.get() == -1) {
-                Thread.sleep(100);
-            }
-
-            if (result.get() != 0) {
-                throw new Exception(output.get());
+                if (error != null) {
+                    int lineNo = i + 1;
+                    String finalError = error;
+                    throw new Exception(getMessage("script-error-console", true, new HashMap<String, String>() {{
+                        put("script", script);
+                        put("line", String.valueOf(lineNo));
+                        put("command", line);
+                        put("error", finalError);
+                    }}));
+                }
             }
 
             MineCICD.changeBar(bar, Messages.getRichMessage("bossbar-script-success", true), BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
