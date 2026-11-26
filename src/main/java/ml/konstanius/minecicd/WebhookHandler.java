@@ -112,17 +112,17 @@ public class WebhookHandler implements HttpHandler {
                     for (String line : lines) {
                         if (line.startsWith("CICD")) {
                             String command = line.substring(4).trim();
-                            if (command.startsWith("reload") && allowIndividualReload) {
+                            if (command.startsWith("reload ") && allowIndividualReload) {
                                 String plugin = command.substring(7).trim();
                                 individualReload.add(plugin);
                             } else if (command.equals("global-reload")) {
                                 globalReload = allowGlobalReload;
                             } else if (command.equals("restart")) {
                                 restart = allowRestart;
-                            } else if (command.startsWith("run")) {
+                            } else if (command.startsWith("run ")) {
                                 String cmd = command.substring(4).trim();
                                 commands.add(cmd);
-                            } else if (command.startsWith("script")) {
+                            } else if (command.startsWith("script ")) {
                                 String script = command.substring(7).trim();
                                 scripts.add(script);
                             } else {
