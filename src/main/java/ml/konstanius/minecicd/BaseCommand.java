@@ -44,12 +44,14 @@ public class BaseCommand implements CommandExecutor {
             ((Player) sender).closeInventory();
         }
 
-        if (busyLock.get()) {
+        // Take the lock here, not just check it: GitUtils/Script calls below then run as nested holders,
+        // and a webhook arriving mid-command waits instead of running a second git operation alongside.
+        if (!busyLock.compareAndSet(false, true)) {
             sender.sendMessage(getRichMessage("busy", true));
             return true;
         }
 
-        FoliaScheduler.runAsync(() -> {
+        Runnable task = () -> {
             switch (subCommand) {
                 case "add": {
                     if (args.length < 2) {
@@ -732,8 +734,15 @@ public class BaseCommand implements CommandExecutor {
                     break;
                 }
             }
-        });
+        };
 
+        FoliaScheduler.runAsync(() -> {
+            try {
+                task.run();
+            } finally {
+                busyLock.set(false);
+            }
+        });
         return true;
     }
 
