@@ -222,21 +222,6 @@ public abstract class GitUtils {
         }
     }
 
-    public static String getLatestRemoteRevision() {
-        if (!activeRepoExists()) {
-            return "";
-        }
-
-        try (Git git = Git.open(new File("."))) {
-            git.fetch().setCredentialsProvider(getCredentials()).call();
-            return git.log().setMaxCount(1).add(git.getRepository().resolve("origin/" + Config.getString("git.branch"))).call().iterator().next().getName();
-        } catch (Exception e) {
-            MineCICD.log("Failed to get latest remote revision", Level.SEVERE);
-            MineCICD.logError(e);
-            return "";
-        }
-    }
-
     public static Set<String> getLocalChanges() {
         if (!activeRepoExists()) {
             return new HashSet<>();
@@ -359,35 +344,31 @@ public abstract class GitUtils {
             } else {
                 try (Git git = Git.open(new File("."))) {
                     // fetch which files are going to be changed by pulling (where remote is ahead of local)
-                    String current = getCurrentRevision();
-                    String latestRemote = getLatestRemoteRevision();
                     ArrayList<String> toDisable = new ArrayList<>();
                     ArrayList<String> toEnable = new ArrayList<>();
                     if (Config.getBoolean("experimental-jar-loading")) {
-                        if (!current.equals(latestRemote)) {
-                            List<DiffEntry> diffs = getRemoteChanges(git);
+                        List<DiffEntry> diffs = getRemoteChanges(git);
 
-                            for (DiffEntry diff : diffs) {
-                                String path = diff.getNewPath();
-                                if (!path.startsWith("plugins/")) continue;
-                                if (!path.endsWith(".jar")) continue;
+                        for (DiffEntry diff : diffs) {
+                            String path = diff.getNewPath();
+                            if (!path.startsWith("plugins/")) continue;
+                            if (!path.endsWith(".jar")) continue;
 
-                                File file = new File(path);
+                            File file = new File(path);
 
-                                if (diff.getChangeType() == DiffEntry.ChangeType.ADD || diff.getChangeType() == DiffEntry.ChangeType.MODIFY || diff.getChangeType() == DiffEntry.ChangeType.RENAME) {
-                                    toEnable.add(file.getName());
-                                }
-
-                                if (diff.getChangeType() == DiffEntry.ChangeType.DELETE || diff.getChangeType() == DiffEntry.ChangeType.MODIFY || diff.getChangeType() == DiffEntry.ChangeType.RENAME) {
-                                    toDisable.add(file.getName());
-                                }
+                            if (diff.getChangeType() == DiffEntry.ChangeType.ADD || diff.getChangeType() == DiffEntry.ChangeType.MODIFY || diff.getChangeType() == DiffEntry.ChangeType.RENAME) {
+                                toEnable.add(file.getName());
                             }
 
-                            if (!toDisable.isEmpty()) {
-                                // Disable these plugins
-                                for (String plugin : toDisable) {
-                                    plugman("unload", plugin);
-                                }
+                            if (diff.getChangeType() == DiffEntry.ChangeType.DELETE || diff.getChangeType() == DiffEntry.ChangeType.MODIFY || diff.getChangeType() == DiffEntry.ChangeType.RENAME) {
+                                toDisable.add(file.getName());
+                            }
+                        }
+
+                        if (!toDisable.isEmpty()) {
+                            // Disable these plugins
+                            for (String plugin : toDisable) {
+                                plugman("unload", plugin);
                             }
                         }
                     }
