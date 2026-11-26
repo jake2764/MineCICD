@@ -3,6 +3,9 @@ package ml.konstanius.minecicd;
 import org.apache.commons.io.FileUtils;
 import org.eclipse.jgit.attributes.FilterCommand;
 import org.eclipse.jgit.attributes.FilterCommandRegistry;
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.lib.StoredConfig;
 import org.apache.commons.lang3.SystemUtils;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -199,11 +202,19 @@ public class GitSecret {
     }
 
     public static void configureGitSecretFiltering(HashMap<String, ArrayList<GitSecret>> secrets) throws IOException {
-        File gitConfigFile = new File(new File(".", ".git"), "config");
         if (!GitUtils.activeRepoExists()) {
             return;
         }
+        try (Git git = Git.open(new File("."))) {
+            configureGitSecretFiltering(git.getRepository(), secrets);
+        }
+    }
 
+    /**
+     * Writes .gitattributes and the [filter] sections. Goes through the Repository's own StoredConfig,
+     * because a raw write to .git/config can be lost when JGit later saves its cached copy.
+     */
+    public static void configureGitSecretFiltering(Repository repo, HashMap<String, ArrayList<GitSecret>> secrets) throws IOException {
         File gitAttributesFile = new File(".", ".gitattributes");
         if (gitAttributesFile.exists()) {
             FileUtils.deleteQuietly(gitAttributesFile);
@@ -215,20 +226,15 @@ public class GitSecret {
             gitAttributesContent.append(filePath.replace(" ", "?")).append(" filter=").append(filterName(filePath)).append("\n");
         }
         Files.write(gitAttributesFile.toPath(), gitAttributesContent.toString().getBytes());
+        // JGit's checkout/reset ignores the untracked .gitattributes (it's never committed) and wrote raw {{placeholders}};
+        // .git/info/attributes is read for every operation, by JGit and plain git alike.
+        File infoAttributes = new File(repo.getDirectory(), "info/attributes");
+        infoAttributes.getParentFile().mkdirs();
+        Files.write(infoAttributes.toPath(), gitAttributesContent.toString().getBytes());
 
-        ArrayList<String> gitConfigLines = new ArrayList<>(Files.readAllLines(gitConfigFile.toPath()));
-        boolean inFilterSection = false;
-        for (int i = 0; i < gitConfigLines.size(); i++) {
-            String line = gitConfigLines.get(i);
-            if (line.contains("[filter")) {
-                inFilterSection = true;
-            } else if (inFilterSection && line.contains("[")) {
-                inFilterSection = false;
-            }
-            if (inFilterSection) {
-                gitConfigLines.remove(i);
-                i--;
-            }
+        StoredConfig config = repo.getConfig();
+        for (String name : new ArrayList<>(config.getSubsections("filter"))) {
+            config.unsetSection("filter", name);
         }
 
         if (!secrets.isEmpty()) {
@@ -247,18 +253,9 @@ public class GitSecret {
             // Longest first: replacing "mc" before "mc2024!" would leave "{{user}}2024!" in the repo.
             secrets.get(filePath).sort(Comparator.comparingInt((GitSecret s) -> s.secret.length()).reversed());
 
-            gitConfigLines.add("[filter \"" + filterName(filePath) + "\"]");
-
-            StringBuilder cleanCommand = new StringBuilder("\tclean = ");
-            StringBuilder smudgeCommand = new StringBuilder("\tsmudge = ");
-            if (SystemUtils.IS_OS_WINDOWS) {
-                cleanCommand.append(".\\\\plugins\\\\MineCICD\\\\tools\\\\windows-replace.exe");
-                smudgeCommand.append(".\\\\plugins\\\\MineCICD\\\\tools\\\\windows-replace.exe");
-            } else {
-                cleanCommand.append("./plugins/MineCICD/tools/linux-replace.exe");
-                smudgeCommand.append("./plugins/MineCICD/tools/linux-replace.exe");
-            }
-
+            String exe = SystemUtils.IS_OS_WINDOWS ? ".\\plugins\\MineCICD\\tools\\windows-replace.exe" : "./plugins/MineCICD/tools/linux-replace.exe";
+            StringBuilder cleanCommand = new StringBuilder(exe);
+            StringBuilder smudgeCommand = new StringBuilder(exe);
             for (GitSecret secret : secrets.get(filePath)) {
                 String base64Secret = Base64.getEncoder().encodeToString(secret.secret.getBytes());
                 String base64Identifier = Base64.getEncoder().encodeToString(("{{" + secret.identifier + "}}").getBytes());
@@ -267,23 +264,21 @@ public class GitSecret {
                 smudgeCommand.append(" ").append(base64Identifier).append(" ").append(base64Secret);
             }
 
-            gitConfigLines.add(cleanCommand.toString());
-            gitConfigLines.add(smudgeCommand.toString());
+            String name = filterName(filePath);
+            config.setString("filter", name, "clean", cleanCommand.toString());
+            config.setString("filter", name, "smudge", smudgeCommand.toString());
             // Without this, a native `git` invocation against this repo (outside the plugin) would
             // silently fall back to unfiltered content if the replace binary is missing or fails.
-            gitConfigLines.add("\trequired = true");
-
+            config.setBoolean("filter", name, "required", true);
             // JGit (i.e. the plugin) runs the replacement in-process instead of the native binary,
             // so filtering works on every OS/CPU. The native command above is only for plain `git`.
-            gitConfigLines.add("\tuseJGitBuiltin = true");
+            config.setBoolean("filter", name, "useJGitBuiltin", true);
             List<GitSecret> fileSecrets = secrets.get(filePath);
-            registerBuiltin(filterName(filePath) + "/clean", fileSecrets, true);
-            registerBuiltin(filterName(filePath) + "/smudge", fileSecrets, false);
+            registerBuiltin(name + "/clean", fileSecrets, true);
+            registerBuiltin(name + "/smudge", fileSecrets, false);
         }
 
-        gitConfigLines.add("");
-
-        Files.write(gitConfigFile.toPath(), gitConfigLines);
+        config.save();
     }
 
     /**

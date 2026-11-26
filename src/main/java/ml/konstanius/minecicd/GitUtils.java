@@ -5,6 +5,8 @@ import org.apache.commons.io.FileUtils;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.ListBranchCommand;
+import org.eclipse.jgit.errors.ConfigInvalidException;
+import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.api.ResetCommand;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.api.errors.NoHeadException;
@@ -287,12 +289,26 @@ public abstract class GitUtils {
             String oldCommit = getCurrentRevision();
             if (!activeRepoExists()) {
                 try (Git git = Git.init().setDirectory(new File(".")).setInitialBranch(branch).call()) {
-                    GitSecret.configureGitSecretFiltering(GitSecret.readFromSecretsStore());
                     git.remoteAdd().setName("origin").setUri(new URIish(repo)).call();
+                    // Pass the open repo: the no-arg version bails out here because repo-reset deleted .gitignore.
+                    HashMap<String, ArrayList<GitSecret>> secrets = GitSecret.readFromSecretsStore();
+                    GitSecret.configureGitSecretFiltering(git.getRepository(), secrets); // also writes .gitattributes
                     git.fetch().setCredentialsProvider(getCredentials()).call();
 
                     boolean newRepo = true;
                     if (git.branchList().setListMode(ListBranchCommand.ListMode.REMOTE).call().stream().anyMatch(ref -> ref.getName().equals("refs/remotes/origin/" + branch))) {
+                        StoredConfig gitConfig = git.getRepository().getConfig();
+                        try {
+                            gitConfig.load(); // what is on disk now, not a cached copy
+                        } catch (ConfigInvalidException e) {
+                            throw new IOException(e);
+                        }
+                        for (String path : secrets.keySet()) {
+                            if (!secrets.get(path).isEmpty() && gitConfig.getString("filter", GitSecret.filterName(path), "smudge") == null) {
+                                throw new IOException("No smudge filter for " + path + " in .git/config, so checking out would write {{placeholders}} instead of real secrets."
+                                        + " Nothing was checked out, committed or pushed. Run /minecicd resolve repo-reset, then pull again.");
+                            }
+                        }
                         try {
                             git.reset().setMode(ResetCommand.ResetType.HARD).setRef("origin/" + branch).call();
                             git.checkout().setName(branch).call();
@@ -302,7 +318,7 @@ public abstract class GitUtils {
                                     + "). Nothing was committed or pushed. Fix the cause, run /minecicd resolve repo-reset, then pull again.", e);
                         }
                         newRepo = false;
-                        GitSecret.configureGitSecretFiltering(GitSecret.readFromSecretsStore());
+                        GitSecret.configureGitSecretFiltering(git.getRepository(), GitSecret.readFromSecretsStore());
                     }
 
                     git.add().addFilepattern(".gitignore").call();
