@@ -817,30 +817,14 @@ public abstract class GitUtils {
             throw new IllegalStateException("Repository has to be pulled (cloned) before it can be rolled back.");
         }
 
-        String lastCommit;
+        String lastCommit = null;
         long rollbackTime = calendar.getTimeInMillis();
+        // git.log() fully parses every commit it yields; walking getParent() by hand does not (NPE 2+ back).
         try (Git git = Git.open(new File("."))) {
-            RevCommit commit = git.log().setMaxCount(1).call().iterator().next();
-            PersonIdent author = commit.getAuthorIdent();
-            Date commitTime = author.getWhen();
-            long time = commitTime.getTime();
-            if (time <= rollbackTime) {
-                lastCommit = commit.getName();
-            } else {
-                lastCommit = null;
-                while (true) {
-                    if (commit.getParentCount() == 0) {
-                        break;
-                    }
-
-                    commit = commit.getParent(0);
-                    author = commit.getAuthorIdent();
-                    commitTime = author.getWhen();
-                    time = commitTime.getTime();
-                    if (time <= rollbackTime) {
-                        lastCommit = commit.getName();
-                        break;
-                    }
+            for (RevCommit commit : git.log().call()) {
+                if (commit.getAuthorIdent().getWhen().getTime() <= rollbackTime) {
+                    lastCommit = commit.getName();
+                    break;
                 }
             }
         }
