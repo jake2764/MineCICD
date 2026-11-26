@@ -62,6 +62,13 @@ Bug-fix release.
   another one (user `mc`, password `mc2024!`) is no longer partly committed.
 - Config migrations now run on a normal startup. They only ran on the 1.x upgrade
   path, so `auto-commit` was never written into older `config.yml` files.
+- Pulls fetch from the remote once instead of two or three times.
+
+### Removed
+- Dead and duplicated code: four copies of the PlugMan load/unload block (now one
+  helper), the unused `getLatestRemoteRevision`, a no-op `Git.open` in `onEnable`,
+  and the superseded `dart-replace-src`. `getChangesBetween` no longer closes its
+  `DiffFormatter` before using it.
 
 ---
 
