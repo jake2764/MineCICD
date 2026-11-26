@@ -275,12 +275,10 @@ public abstract class GitUtils {
     public static List<DiffEntry> getChangesBetween(Git git, ObjectId oldRevId, ObjectId newRevId) throws IOException {
         AbstractTreeIterator oldTreeParser = prepareTreeParser(git.getRepository(), oldRevId);
         AbstractTreeIterator newTreeParser = prepareTreeParser(git.getRepository(), newRevId);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        DiffFormatter diffFormatter = new DiffFormatter(out);
-        diffFormatter.setRepository(git.getRepository());
-
-        diffFormatter.close();
-        return diffFormatter.scan(oldTreeParser, newTreeParser);
+        try (DiffFormatter diffFormatter = new DiffFormatter(new ByteArrayOutputStream())) {
+            diffFormatter.setRepository(git.getRepository());
+            return diffFormatter.scan(oldTreeParser, newTreeParser);
+        }
     }
 
     public static boolean pull() throws GitAPIException, URISyntaxException, IOException, InvalidConfigurationException, InterruptedException {
