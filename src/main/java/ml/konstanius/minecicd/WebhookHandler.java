@@ -237,18 +237,9 @@ public class WebhookHandler implements HttpHandler {
                                 }
                             }
 
+                            String pluginStripped = pl.getName();
                             try {
                                 FoliaScheduler.callGlobal(() -> {
-                                    String pluginStripped = plugin;
-                                    // up until first "-" or " " or "." or "_"
-                                    int index = pluginStripped.indexOf("-");
-                                    if (index == -1) index = pluginStripped.indexOf(" ");
-                                    if (index == -1) index = pluginStripped.indexOf("_");
-                                    if (index == -1) index = pluginStripped.indexOf(".");
-                                    if (index != -1) {
-                                        pluginStripped = pluginStripped.substring(0, index);
-                                    }
-
                                     String command = "plugman unload " + pluginStripped;
                                     try {
                                         MineCICD.plugin.getServer().dispatchCommand(MineCICD.plugin.getServer().getConsoleSender(), command);
