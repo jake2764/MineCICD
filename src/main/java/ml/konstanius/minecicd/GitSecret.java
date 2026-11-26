@@ -244,6 +244,8 @@ public class GitSecret {
             if (secrets.get(filePath).isEmpty()) {
                 continue;
             }
+            // Longest first: replacing "mc" before "mc2024!" would leave "{{user}}2024!" in the repo.
+            secrets.get(filePath).sort(Comparator.comparingInt((GitSecret s) -> s.secret.length()).reversed());
 
             gitConfigLines.add("[filter \"" + filterName(filePath) + "\"]");
 
