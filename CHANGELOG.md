@@ -66,6 +66,11 @@ Bug-fix release.
 - Config migrations now run on a normal startup. They only ran on the 1.x upgrade
   path, so `auto-commit` was never written into older `config.yml` files.
 - Pulls fetch from the remote once instead of two or three times.
+- First-time clone (e.g. after `resolve repo-reset`) never found the remote branch,
+  so it committed the server's files as an unrelated setup commit and tried to push
+  it. It now resets to the remote branch, and aborts with a clear error if that fails.
+- First-time clone and checkouts wrote `{{placeholders}}` to disk instead of the real
+  secrets, because the secret filters were missing or ignored during the reset.
 
 ### Removed
 - Dead and duplicated code: four copies of the PlugMan load/unload block (now one
