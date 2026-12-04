@@ -58,6 +58,12 @@ public class BaseCommandTabCompleter implements TabCompleter {
             return new java.util.ArrayList<>();
         }
 
+        // Changed files, cached from the last "/minecicd diff local|remote" (computing them here would stage files on every keypress).
+        if (subCommand.equals("diff") && args.length == 3) {
+            java.util.List<String> cached = GitUtils.diffCache.get(args[1].toLowerCase());
+            return cached == null ? new ArrayList<>() : new ArrayList<>(cached);
+        }
+
         if (args.length != 2) {
             return new ArrayList<>();
         }

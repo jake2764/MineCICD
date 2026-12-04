@@ -225,6 +225,9 @@ public abstract class GitUtils {
         }
     }
 
+    /** Paths from the last "/minecicd diff local|remote" listing, keyed by side, for tab completion. */
+    public static final Map<String, List<String>> diffCache = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static Set<String> getLocalChanges() {
         if (!activeRepoExists()) {
             return new HashSet<>();
@@ -250,6 +253,40 @@ public abstract class GitUtils {
             return getChangesBetween(git, oldRevId, newRevId);
         } finally {
             if (ownsBusy) busyLock.set(false);
+        }
+    }
+
+    /**
+     * Unified diff lines (hunks only) for one file: HEAD vs the staged index (local) or HEAD vs
+     * origin/branch (remote). Local goes through {@link #getLocalChanges()} first, which stages with
+     * the secret clean filter, so secrets show as their {{placeholders}} rather than real values.
+     */
+    public static List<String> getFileDiff(boolean local, String path) throws GitAPIException, IOException {
+        if (local) {
+            getLocalChanges();
+        }
+        try (Git git = Git.open(new File("."))) {
+            Repository repo = git.getRepository();
+            AbstractTreeIterator newTree;
+            if (local) {
+                newTree = new org.eclipse.jgit.dircache.DirCacheIterator(repo.readDirCache());
+            } else {
+                getRemoteChanges(git); // fetches
+                newTree = prepareTreeParser(repo, repo.resolve("origin/" + Config.getString("git.branch")));
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (DiffFormatter formatter = new DiffFormatter(out)) {
+                formatter.setRepository(repo);
+                formatter.setPathFilter(org.eclipse.jgit.treewalk.filter.PathFilter.create(path));
+                formatter.format(prepareTreeParser(repo, repo.resolve("HEAD")), newTree);
+            }
+            List<String> lines = new ArrayList<>();
+            boolean inHunk = false;
+            for (String line : out.toString("UTF-8").split("\n")) {
+                if (line.startsWith("@@")) inHunk = true;
+                if (inHunk || line.startsWith("Binary files")) lines.add(line);
+            }
+            return lines;
         }
     }
 

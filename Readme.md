@@ -101,6 +101,7 @@ dynamic data guarantees merge conflicts.
 /minecicd status                    # branch, webhook, and pending-change summary
 /minecicd log <page>                # browse history
 /minecicd diff local | remote       # list local (uncommitted) or incoming (unpulled) changes
+/minecicd diff local <file> [page]  # line-by-line diff of one file (secrets masked)
 ```
 
 ### 5. Instant sync (webhooks)
@@ -147,7 +148,7 @@ All are subcommands of `/minecicd` (aliases: `/mcicd`, `/cicd`, `/git`, `/minegi
 | `/minecicd push <commit message>` | Commit all pending local changes and push them. |
 | `/minecicd add <file / 'directory/'>` | Start tracking a file or directory. Trailing slash = directory. |
 | `/minecicd remove <file / 'directory/'>` | Stop tracking a file or directory. |
-| `/minecicd diff <local / remote>` | List local uncommitted changes, or changes on the remote branch not yet pulled. |
+| `/minecicd diff <local / remote> [file] [page]` | List local uncommitted changes, or changes on the remote branch not yet pulled. With a file, shows its line-by-line diff, 15 lines per page, with clickable page buttons and secrets shown as their placeholders, highlighted in light purple. The file tab-completes after running the listing once. |
 | `/minecicd log <page / commit hash / link>` | Browse commit history, or show one commit's details and changed files. |
 | `/minecicd status` | Show branch, remote, webhook listener status and address, and local/remote pending-change counts. |
 | `/minecicd reset <commit hash / link>` | Restore every tracked file to how it was at a commit, as a new commit that is pushed. History is kept. |

@@ -535,6 +535,11 @@ public class BaseCommand implements CommandExecutor {
                     break;
                 }
                 case "diff": {
+                    if (args.length >= 3 && args.length <= 4
+                            && (args[1].equalsIgnoreCase("local") || args[1].equalsIgnoreCase("remote"))) {
+                        diffFile(sender, label, args);
+                        return;
+                    }
                     if (args.length != 2) {
                         reply(sender, getRichMessage("diff-usage", true, new HashMap<String, String>() {{
                             put("label", label);
@@ -568,6 +573,8 @@ public class BaseCommand implements CommandExecutor {
                         }}));
                         return;
                     }
+
+                    GitUtils.diffCache.put(args[1].toLowerCase(), changes);
 
                     if (args[1].equalsIgnoreCase("remote")) {
                         reply(sender, getRichMessage("diff-remote-header", false));
@@ -740,6 +747,78 @@ public class BaseCommand implements CommandExecutor {
      * (they may be owned by a different region than whatever thread is currently running); console is unbound
      * and safe to message directly from any thread.
      */
+    private static final int DIFF_PAGE_SIZE = 15;
+    private static final int DIFF_MAX_LINE = 200;
+    // {{placeholder}} = a secret masked by the secret filter; shown in light purple.
+    private static final net.kyori.adventure.text.TextReplacementConfig SECRET_HIGHLIGHT =
+            net.kyori.adventure.text.TextReplacementConfig.builder()
+                    .match("\\{\\{[^{}]+}}")
+                    .replacement((match, text) -> text.color(net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE))
+                    .build();
+
+    /** /minecicd diff <local|remote> <file> [page]: paginated, colored, secret-masked unified diff of one file. */
+    private static void diffFile(CommandSender sender, String label, String[] args) {
+        String side = args[1].toLowerCase();
+        String file = args[2].replace("\\", "/");
+        if (file.startsWith("./")) file = file.substring(2);
+        int page;
+        try {
+            page = args.length == 4 ? Integer.parseInt(args[3]) : 1;
+        } catch (NumberFormatException e) {
+            page = 0;
+        }
+
+        List<String> lines;
+        try {
+            lines = GitUtils.getFileDiff(side.equals("local"), file);
+        } catch (Exception e) {
+            MineCICD.logError(e);
+            reply(sender, getRichMessage("diff-failed", true, new HashMap<String, String>() {{
+                put("error", e.getMessage());
+            }}));
+            return;
+        }
+        if (lines.isEmpty()) {
+            reply(sender, getRichMessage("diff-no-changes", false));
+            return;
+        }
+
+        int pages = (lines.size() + DIFF_PAGE_SIZE - 1) / DIFF_PAGE_SIZE;
+        if (page < 1 || page > pages) {
+            int maxPage = pages;
+            reply(sender, getRichMessage("diff-file-invalid-page", true, new HashMap<String, String>() {{
+                put("maxPage", String.valueOf(maxPage));
+            }}));
+            return;
+        }
+
+        String finalFile = file;
+        int finalPage = page;
+        HashMap<String, String> nav = new HashMap<String, String>() {{
+            put("label", label);
+            put("side", side);
+            put("file", finalFile);
+            put("page", String.valueOf(finalPage));
+            put("maxPage", String.valueOf(pages));
+            put("prev", String.valueOf(Math.max(1, finalPage - 1)));
+            put("next", String.valueOf(Math.min(pages, finalPage + 1)));
+        }};
+        reply(sender, getRichMessage("diff-file-header", false, nav));
+        for (int i = (page - 1) * DIFF_PAGE_SIZE; i < page * DIFF_PAGE_SIZE && i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.length() > DIFF_MAX_LINE) line = line.substring(0, DIFF_MAX_LINE) + "...";
+            String key = line.startsWith("@@") ? "diff-file-hunk"
+                    : line.startsWith("+") ? "diff-file-added"
+                    : line.startsWith("-") ? "diff-file-removed"
+                    : "diff-file-context";
+            String finalLine = line;
+            reply(sender, getRichMessage(key, false, new HashMap<String, String>() {{
+                put("line", finalLine);
+            }}).replaceText(SECRET_HIGHLIGHT));
+        }
+        reply(sender, getRichMessage("diff-file-footer", false, nav));
+    }
+
     private static void reply(CommandSender sender, Component message) {
         if (sender instanceof Player) {
             FoliaScheduler.runForPlayer((Player) sender, p -> p.sendMessage(message));

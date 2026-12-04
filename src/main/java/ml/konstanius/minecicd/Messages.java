@@ -43,7 +43,7 @@ public abstract class Messages {
      * in, e.g. diff paths). Escaping every substituted value indiscriminately would neutralise those
      * intentional tags along with it, so only placeholders that carry untrusted text are listed.
      */
-    private static final java.util.Set<String> ESCAPED_PLACEHOLDERS = java.util.Set.of("message", "error", "author", "change");
+    private static final java.util.Set<String> ESCAPED_PLACEHOLDERS = java.util.Set.of("message", "error", "author", "change", "line", "file");
 
     public static String getMessage(String message, boolean prefixed, Map<String, String> variables) {
         String msg = getMessage(message, prefixed);

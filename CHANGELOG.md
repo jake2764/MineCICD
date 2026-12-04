@@ -11,6 +11,19 @@ contains everything in both sections.
 
 ---
 
+## 3.3 — 2026-11-26
+
+### Added
+- `/minecicd diff <local / remote> <file> [page]` shows the line-by-line diff of one
+  file, colored, 15 lines per page, with the page count at the top and clickable
+  Prev / Next buttons at the bottom. Secrets show as their `{{placeholders}}`,
+  highlighted in light purple. Lines over 200 characters are cut short. Diff text is
+  escaped, so a `<tag>` in a config file is shown as-is, not as formatting.
+- The file argument tab-completes from the last `/minecicd diff local` or
+  `/minecicd diff remote` listing.
+
+---
+
 ## 3.2.1 — 2026-11-26
 
 Bug-fix release.
