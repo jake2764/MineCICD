@@ -22,6 +22,10 @@ contains everything in both sections.
 - The file argument tab-completes from the last `/minecicd diff local` or
   `/minecicd diff remote` listing.
 
+### Fixed
+- `server.properties` no longer shows as changed after every restart: the date line
+  the server rewrites on startup is left out when comparing and committing.
+
 ---
 
 ## 3.2.1 — 2026-11-26

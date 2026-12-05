@@ -172,7 +172,11 @@ public class GitSecret {
      * {{placeholder}} (clean) or back (smudge). ISO-8859-1 maps bytes 1:1 to chars, so non-UTF-8
      * files pass through untouched and nothing (like a trailing newline) is added.
      */
-    private static void registerBuiltin(String filter, List<GitSecret> fileSecrets, boolean clean) {
+    /** The server rewrites this file with the current date on every start; the clean filter drops that line. */
+    static final String SERVER_PROPERTIES = "server.properties";
+    private static final String SERVER_PROPERTIES_DATE_LINE = "(?m)^#[A-Z][a-z]{2} [A-Z][a-z]{2} \\d{2} \\d{2}:\\d{2}:\\d{2} \\S+ \\d{4}\\r?\\n";
+
+    private static void registerBuiltin(String filter, List<GitSecret> fileSecrets, boolean clean, boolean stripDate) {
         String name = "jgit://builtin/" + filter;
         registeredFilters.add(name);
         FilterCommandRegistry.register(name, (db, in, out) -> new FilterCommand(in, out) {
@@ -183,6 +187,9 @@ public class GitSecret {
                     String secret = new String(s.secret.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
                     String placeholder = "{{" + s.identifier + "}}";
                     content = clean ? content.replace(secret, placeholder) : content.replace(placeholder, secret);
+                }
+                if (stripDate) {
+                    content = content.replaceFirst(SERVER_PROPERTIES_DATE_LINE, "");
                 }
                 out.write(content.getBytes(StandardCharsets.ISO_8859_1));
                 in.close();
@@ -215,6 +222,10 @@ public class GitSecret {
      * because a raw write to .git/config can be lost when JGit later saves its cached copy.
      */
     public static void configureGitSecretFiltering(Repository repo, HashMap<String, ArrayList<GitSecret>> secrets) throws IOException {
+        secrets = new HashMap<>(secrets);
+        if (new File(".", SERVER_PROPERTIES).exists()) {
+            secrets.putIfAbsent(SERVER_PROPERTIES, new ArrayList<>());
+        }
         File gitAttributesFile = new File(".", ".gitattributes");
         if (gitAttributesFile.exists()) {
             FileUtils.deleteQuietly(gitAttributesFile);
@@ -247,7 +258,15 @@ public class GitSecret {
         registeredFilters.clear();
 
         for (String filePath : secrets.keySet()) {
-            if (secrets.get(filePath).isEmpty()) {
+            String name = filterName(filePath);
+            List<GitSecret> fileSecrets = secrets.get(filePath);
+            boolean stripDate = filePath.equals(SERVER_PROPERTIES);
+            if (fileSecrets.isEmpty()) {
+                if (stripDate) {
+                    // JGit-only: plain `git` has no clean command here and passes the file through unchanged.
+                    config.setBoolean("filter", name, "useJGitBuiltin", true);
+                    registerBuiltin(name + "/clean", fileSecrets, true, true);
+                }
                 continue;
             }
             // Longest first: replacing "mc" before "mc2024!" would leave "{{user}}2024!" in the repo.
@@ -264,7 +283,6 @@ public class GitSecret {
                 smudgeCommand.append(" ").append(base64Identifier).append(" ").append(base64Secret);
             }
 
-            String name = filterName(filePath);
             config.setString("filter", name, "clean", cleanCommand.toString());
             config.setString("filter", name, "smudge", smudgeCommand.toString());
             // Without this, a native `git` invocation against this repo (outside the plugin) would
@@ -273,9 +291,8 @@ public class GitSecret {
             // JGit (i.e. the plugin) runs the replacement in-process instead of the native binary,
             // so filtering works on every OS/CPU. The native command above is only for plain `git`.
             config.setBoolean("filter", name, "useJGitBuiltin", true);
-            List<GitSecret> fileSecrets = secrets.get(filePath);
-            registerBuiltin(name + "/clean", fileSecrets, true);
-            registerBuiltin(name + "/smudge", fileSecrets, false);
+            registerBuiltin(name + "/clean", fileSecrets, true, stripDate);
+            registerBuiltin(name + "/smudge", fileSecrets, false, false);
         }
 
         config.save();
